@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DS7IRC — DFIR Quick Reference Checklist</title>
+<style>
+:root{
+  --bg:#07090d;--surface:#0c1118;--panel:#101820;--border:#1a2536;
+  --accent:#00d4ff;--accent2:#00ff9d;--warn:#ffb347;--danger:#ff4d6d;
+  --purple:#b366ff;--text:#c8d6e3;--muted:#4e6880;--code-bg:#070b0f;
+  --win:#4d9fff;--lin:#ff7043;--mac:#c8a0ff;--net:#00e5b3;--cisco:#ffd166;--scope:#ff6b9d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.55}
+
+/* ── Header ── */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:58px;position:sticky;top:0;z-index:200}
+.logo{display:flex;align-items:center;gap:11px}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#000;font-size:13px}
+.logo-text{font-size:16px;font-weight:700}.logo-text span{color:var(--accent)}
+.logo-sub{font-size:11px;color:var(--muted)}
+.header-actions{display:flex;align-items:center;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;border:none;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-ghost{background:transparent;color:var(--accent);border:1px solid rgba(0,212,255,.3)}
+.btn-ghost:hover{background:rgba(0,212,255,.08);border-color:var(--accent)}
+.btn-danger-ghost{background:transparent;color:var(--danger);border:1px solid rgba(255,77,109,.3);font-size:11px;padding:5px 11px}
+.btn-danger-ghost:hover{background:rgba(255,77,109,.08)}
+.search-wrap{position:relative}
+.search-input{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:7px 12px 7px 32px;border-radius:6px;font-size:13px;font-family:inherit;width:220px;transition:border-color .15s}
+.search-input:focus{outline:none;border-color:var(--accent)}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+
+/* ── Tabs ── */
+.tabs{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;gap:2px;overflow-x:auto;position:sticky;top:58px;z-index:100}
+.tab-btn{padding:12px 16px;cursor:pointer;border:none;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;font-family:inherit;display:flex;align-items:center;gap:7px}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.tab-progress{font-size:10px;padding:1px 6px;border-radius:10px;font-weight:700}
+
+/* ── Layout ── */
+.content{max-width:1300px;margin:0 auto;padding:22px 20px}
+.tab-pane{display:none}.tab-pane.active{display:block}
+
+/* ── Progress bar ── */
+.section-progress{display:flex;align-items:center;gap:10px;margin-bottom:18px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.progress-track{flex:1;background:rgba(255,255,255,.06);border-radius:20px;height:6px;overflow:hidden}
+.progress-fill{height:100%;border-radius:20px;transition:width .4s ease;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.progress-label{font-size:12px;color:var(--muted);white-space:nowrap}
+.progress-count{font-size:12px;font-weight:700;color:var(--accent2);white-space:nowrap}
+
+/* ── Category block ── */
+.category{margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.cat-header{padding:12px 16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:var(--panel);user-select:none;transition:background .15s}
+.cat-header:hover{background:#121e2b}
+.cat-header-left{display:flex;align-items:center;gap:10px}
+.cat-icon{font-size:16px}
+.cat-title{font-weight:700;font-size:13px}
+.cat-count{font-size:10.5px;color:var(--muted);margin-top:1px}
+.cat-chevron{color:var(--muted);transition:transform .2s;font-size:11px}
+.category.open .cat-chevron{transform:rotate(180deg)}
+.cat-body{display:none;padding:4px 0 8px}
+.category.open .cat-body{display:block}
+
+/* ── Checklist item ── */
+.check-item{display:flex;align-items:flex-start;gap:0;padding:7px 16px 7px 10px;border-bottom:1px solid rgba(26,37,54,.5);transition:background .1s}
+.check-item:last-child{border-bottom:none}
+.check-item:hover{background:rgba(0,212,255,.03)}
+.check-item.done{opacity:.45}
+.check-item.done .cmd-text,.check-item.done .item-desc{text-decoration:line-through;color:var(--muted)}
+.chk{width:17px;height:17px;border-radius:4px;border:1.5px solid var(--border);background:transparent;cursor:pointer;flex-shrink:0;margin-top:3px;appearance:none;-webkit-appearance:none;transition:all .15s;margin-right:10px}
+.chk:checked{background:var(--accent2);border-color:var(--accent2);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%23000' d='M10 2.5L4.8 9 2 6.2l.9-.9 1.9 1.9L9.1 1.6z'/%3E%3C/svg%3E");background-size:11px;background-repeat:no-repeat;background-position:center}
+.item-content{flex:1;min-width:0}
+.item-label{font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:2px}
+.cmd-text{font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:11.5px;color:var(--accent2);background:var(--code-bg);border:1px solid var(--border);padding:5px 10px;border-radius:5px;margin:4px 0;display:block;overflow-x:auto;white-space:pre;line-height:1.5}
+.cmd-text.multi{white-space:pre-wrap;word-break:break-all}
+.item-desc{font-size:11px;color:var(--muted);margin-top:3px}
+.item-actions{display:flex;align-items:center;gap:6px;margin-left:8px;flex-shrink:0;padding-top:2px}
+.copy-btn{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:10px;padding:3px 9px;border-radius:4px;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap}
+.copy-btn:hover{color:var(--accent);border-color:var(--accent)}
+.copy-btn.copied{color:var(--accent2);border-color:var(--accent2)}
+.priority{font-size:9px;font-weight:700;padding:2px 6px;border-radius:10px;flex-shrink:0}
+.p-crit{background:rgba(255,77,109,.15);color:var(--danger)}
+.p-high{background:rgba(255,179,71,.12);color:var(--warn)}
+.p-med{background:rgba(0,212,255,.1);color:var(--accent)}
+
+/* ── Scoping form ── */
+.scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.field-group{display:flex;flex-direction:column;gap:5px}
+.field-group.full{grid-column:1/-1}
+.field-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.field-input{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:13px;font-family:inherit;transition:border-color .15s;resize:vertical}
+.field-input:focus{outline:none;border-color:var(--accent)}
+select.field-input option{background:var(--panel)}
+@media(max-width:700px){.scope-grid{grid-template-columns:1fr}}
+
+/* ── Artifact quick ref ── */
+.artifact-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+.artifact-table th{background:var(--code-bg);color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.8px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--border)}
+.artifact-table td{padding:8px 12px;border-bottom:1px solid rgba(26,37,54,.5);vertical-align:top}
+.artifact-table tr:hover td{background:rgba(0,212,255,.025)}
+.path{font-family:'Cascadia Code','Consolas',monospace;font-size:11px;color:var(--accent2)}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700}
+.tag-win{background:rgba(77,159,255,.15);color:var(--win)}
+.tag-lin{background:rgba(255,112,67,.13);color:var(--lin)}
+.tag-mac{background:rgba(200,160,255,.13);color:var(--mac)}
+.tag-net{background:rgba(0,229,179,.12);color:var(--net)}
+
+/* ── Alerts ── */
+.alert{padding:10px 14px;border-radius:7px;font-size:12px;display:flex;gap:9px;margin-bottom:14px;line-height:1.5}
+.alert-warn{background:rgba(255,179,71,.07);border:1px solid rgba(255,179,71,.2);color:var(--warn)}
+.alert-info{background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.15);color:var(--accent)}
+.alert-danger{background:rgba(255,77,109,.06);border:1px solid rgba(255,77,109,.2);color:var(--danger)}
+
+/* ── Download bar ── */
+.dl-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+
+/* ── Print ── */
+@media print{
+  header,.tabs,.dl-bar,.copy-btn,.item-actions,.header-actions,.search-wrap{display:none!important}
+  body{background:#fff;color:#000;font-size:11pt}
+  .category{border:1px solid #ccc;break-inside:avoid}
+  .cat-body{display:block!important}
+  .check-item{padding:5px 10px}
+  .cmd-text{background:#f5f5f5;color:#333;border:1px solid #ddd}
+  .tab-pane{display:block!important}
+  .content{max-width:100%;padding:0}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">DS7</div>
+    <div>
+      <div class="logo-text"><span>Darkstack7</span> DFIR Checklist</div>
+      <div class="logo-sub">Live Forensic Assessment &amp; IR Scoping Reference</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input class="search-input" type="text" id="globalSearch" placeholder="Search commands…" oninput="filterItems(this.value)">
+    </div>
+    <button class="btn btn-ghost" onclick="window.print()">⎙ Print</button>
+    <button class="btn btn-danger-ghost" onclick="clearAll()">↺ Reset</button>
+  </div>
+</header>
+
+<!-- ── TABS ── -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('scope',this)">
+    <span class="tab-dot" style="background:var(--scope)"></span>IR Scoping
+    <span class="tab-progress" id="prog-scope" style="background:rgba(255,107,157,.15);color:var(--scope)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('win',this)">
+    <span class="tab-dot" style="background:var(--win)"></span>Windows 10/11
+    <span class="tab-progress" id="prog-win" style="background:rgba(77,159,255,.12);color:var(--win)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('lin',this)">
+    <span class="tab-dot" style="background:var(--lin)"></span>Linux
+    <span class="tab-progress" id="prog-lin" style="background:rgba(255,112,67,.12);color:var(--lin)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('mac',this)">
+    <span class="tab-dot" style="background:var(--mac)"></span>macOS
+    <span class="tab-progress" id="prog-mac" style="background:rgba(200,160,255,.12);color:var(--mac)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('cisco',this)">
+    <span class="tab-dot" style="background:var(--cisco)"></span>Cisco Router
+    <span class="tab-progress" id="prog-cisco" style="background:rgba(255,209,102,.1);color:var(--cisco)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('net',this)">
+    <span class="tab-dot" style="background:var(--net)"></span>Network / Universal
+    <span class="tab-progress" id="prog-net" style="background:rgba(0,229,179,.1);color:var(--net)">0%</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('artifacts',this)">
+    <span class="tab-dot" style="background:var(--purple)"></span>Artifact Reference
+  </button>
+</div>
+
+<div class="content">
+
+<!-- ═══════════════════════ IR SCOPING ═══════════════════════ -->
+<div class="tab-pane active" id="tab-scope">
+  <div id="sp-scope"></div>
+
+  <div style="margin-top:22px">
+    <div style="font-size:13px;font-weight:700;color:var(--scope);margin-bottom:14px;text-transform:uppercase;letter-spacing:.8px">⊕ Incident Scoping Document</div>
+    <div class="scope-grid">
+      <div class="field-group"><label class="field-label">Case / Ticket Number</label><input class="field-input" type="text" id="sc-case" placeholder="DS7-2024-XXXX" oninput="saveScopeField(this)"></div>
+      <div class="field-group"><label class="field-label">Incident Commander</label><input class="field-input" type="text" id="sc-ic" placeholder="Full name" oninput="saveScopeField(this)"></div>
+      <div class="field-group"><label class="field-label">Date/Time Detected (UTC)</label><input class="field-input" type="datetime-local" id="sc-detected" oninput="saveScopeField(this)"></div>
+      <div class="field-group"><label class="field-label">Date/Time Reported (UTC)</label><input class="field-input" type="datetime-local" id="sc-reported" oninput="saveScopeField(this)"></div>
+      <div class="field-group"><label class="field-label">Incident Type</label>
+        <select class="field-input" id="sc-type" onchange="saveScopeField(this)">
+          <option value="">-- Select --</option>
+          <option>Ransomware</option><option>Data Exfiltration</option><option>BEC / Phishing</option>
+          <option>Malware / RAT</option><option>Insider Threat</option><option>Unauthorized Access</option>
+          <option>DDoS</option><option>Supply Chain Compromise</option><option>Credential Theft</option>
+          <option>Network Intrusion</option><option>Physical Breach</option><option>Unknown / TBD</option>
+        </select>
+      </div>
+      <div class="field-group"><label class="field-label">Severity</label>
+        <select class="field-input" id="sc-severity" onchange="saveScopeField(this)">
+          <option value="">-- Select --</option>
+          <option>P1 — Critical (business down)</option><option>P2 — High (major impact)</option>
+          <option>P3 — Medium (degraded ops)</option><option>P4 — Low (minimal impact)</option>
+        </select>
+      </div>
+      <div class="field-group full"><label class="field-label">Affected Systems / Hostnames</label><textarea class="field-input" id="sc-systems" rows="3" placeholder="List hostnames, IPs, or subnets..." oninput="saveScopeField(this)"></textarea></div>
+      <div class="field-group"><label class="field-label">Affected Business Unit</label><input class="field-input" type="text" id="sc-bu" placeholder="Finance, HR, IT..." oninput="saveScopeField(this)"></div>
+      <div class="field-group"><label class="field-label">Client POC / Contact</label><input class="field-input" type="text" id="sc-poc" placeholder="Name, phone, email" oninput="saveScopeField(this)"></div>
+      <div class="field-group full"><label class="field-label">Initial Attack Vector (hypothesis)</label>
+        <select class="field-input" id="sc-vector" onchange="saveScopeField(this)">
+          <option value="">-- Select --</option>
+          <option>Phishing Email</option><option>Malicious Attachment</option><option>Drive-by Download</option>
+          <option>RDP Brute Force / Credential Stuffing</option><option>VPN / Remote Access Exploit</option>
+          <option>Supply Chain / Third-Party Software</option><option>Insider</option><option>Physical Media (USB)</option>
+          <option>Web Application Exploit</option><option>Unpatched Vulnerability (CVE)</option><option>Unknown</option>
+        </select>
+      </div>
+      <div class="field-group full"><label class="field-label">Scope &amp; Containment Actions Taken</label><textarea class="field-input" id="sc-containment" rows="3" placeholder="Network isolation, account lockout, firewall block, etc." oninput="saveScopeField(this)"></textarea></div>
+      <div class="field-group full"><label class="field-label">IOCs Identified (IPs, hashes, domains, filenames)</label><textarea class="field-input" id="sc-iocs" rows="4" placeholder="One per line..." oninput="saveScopeField(this)"></textarea></div>
+      <div class="field-group full"><label class="field-label">Notes / Timeline</label><textarea class="field-input" id="sc-notes" rows="4" placeholder="Chronological notes..." oninput="saveScopeField(this)"></textarea></div>
+    </div>
+    <div class="dl-bar">
+      <button class="btn btn-ghost" onclick="downloadScope()">⬇ Export Scope Document (.txt)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ WINDOWS ═══════════════════════ -->
+<div class="tab-pane" id="tab-win">
+  <div class="alert alert-warn">⚠ Run PowerShell as <strong>Administrator</strong>. To bypass execution policy for the session: <code style="font-family:monospace;font-size:11px">Set-ExecutionPolicy Bypass -Scope Process -Force</code></div>
+  <div id="sp-win"></div>
+</div>
+
+<!-- ═══════════════════════ LINUX ═══════════════════════ -->
+<div class="tab-pane" id="tab-lin">
+  <div class="alert alert-warn">⚠ Run as <strong>root</strong> or with <strong>sudo</strong> for complete artifact access. Consider mounting as read-only where possible.</div>
+  <div id="sp-lin"></div>
+</div>
+
+<!-- ═══════════════════════ MACOS ═══════════════════════ -->
+<div class="tab-pane" id="tab-mac">
+  <div class="alert alert-info">ℹ macOS System Integrity Protection (SIP) may restrict some commands. Disable only if absolutely necessary in a controlled environment.</div>
+  <div id="sp-mac"></div>
+</div>
+
+<!-- ═══════════════════════ CISCO ═══════════════════════ -->
+<div class="tab-pane" id="tab-cisco">
+  <div class="alert alert-danger">⚠ <strong>Debug commands can crash routers under heavy load.</strong> Use with caution. Always document before making configuration changes. Enable logging to syslog before starting.</div>
+  <div id="sp-cisco"></div>
+</div>
+
+<!-- ═══════════════════════ NETWORK ═══════════════════════ -->
+<div class="tab-pane" id="tab-net">
+  <div class="alert alert-info">ℹ Network commands below are relevant across platforms unless a platform icon is noted. Capture traffic before isolating systems.</div>
+  <div id="sp-net"></div>
+</div>
+
+<!-- ═══════════════════════ ARTIFACTS ═══════════════════════ -->
+<div class="tab-pane" id="tab-artifacts">
+  <div style="font-size:13px;font-weight:700;color:var(--purple);margin-bottom:14px;text-transform:uppercase;letter-spacing:.8px">◈ Key Forensic Artifact Locations</div>
+
+  <table class="artifact-table">
+    <thead><tr><th>Artifact</th><th>Platform</th><th>Path / Location</th><th>Forensic Value</th></tr></thead>
+    <tbody>
+      <tr><td>Windows Event Logs</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\System32\winevt\Logs\</td><td>Logon, process creation, service install, policy change</td></tr>
+      <tr><td>Security Log</td><td><span class="tag tag-win">Win</span></td><td class="path">Security.evtx</td><td>4624/4625 logon, 4688 process, 4698 task create</td></tr>
+      <tr><td>PowerShell Op Log</td><td><span class="tag tag-win">Win</span></td><td class="path">Microsoft-Windows-PowerShell%4Operational.evtx</td><td>Script block logging (4104), module logging (4103)</td></tr>
+      <tr><td>Sysmon Log</td><td><span class="tag tag-win">Win</span></td><td class="path">Microsoft-Windows-Sysmon%4Operational.evtx</td><td>Process, network, file, registry events (if deployed)</td></tr>
+      <tr><td>Prefetch</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\Prefetch\*.pf</td><td>Program execution evidence (up to 8s before capture)</td></tr>
+      <tr><td>NTUSER.DAT</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Users\&lt;user&gt;\NTUSER.DAT</td><td>User registry hive — MRU, Run keys, TypedURLs</td></tr>
+      <tr><td>Registry Hives</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\System32\config\{SAM,SYSTEM,SOFTWARE,SECURITY}</td><td>User accounts, services, installed software, LSA secrets</td></tr>
+      <tr><td>AmCache</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\AppCompat\Programs\Amcache.hve</td><td>Program execution + SHA-1 hashes of executables</td></tr>
+      <tr><td>ShimCache (AppCompatCache)</td><td><span class="tag tag-win">Win</span></td><td class="path">HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\AppCompatCache</td><td>Last-executed timestamps for programs</td></tr>
+      <tr><td>LNK / Jump Lists</td><td><span class="tag tag-win">Win</span></td><td class="path">%APPDATA%\Microsoft\Windows\Recent\</td><td>File access history, network paths, USB artifacts</td></tr>
+      <tr><td>PSReadLine History</td><td><span class="tag tag-win">Win</span></td><td class="path">%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt</td><td>Attacker PowerShell command history</td></tr>
+      <tr><td>Chrome History</td><td><span class="tag tag-win">Win</span></td><td class="path">%LOCALAPPDATA%\Google\Chrome\User Data\Default\History</td><td>Browsing timeline (SQLite)</td></tr>
+      <tr><td>Edge History</td><td><span class="tag tag-win">Win</span></td><td class="path">%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\History</td><td>Browsing timeline (SQLite)</td></tr>
+      <tr><td>WMI Repository</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\System32\wbem\Repository\</td><td>WMI persistence (EventFilter/Consumer/Binding)</td></tr>
+      <tr><td>Scheduled Tasks</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\Windows\System32\Tasks\</td><td>Persistence via task scheduler</td></tr>
+      <tr><td>MFT ($MFT)</td><td><span class="tag tag-win">Win</span></td><td class="path">C:\ (root, hidden)</td><td>All file creation/modification/deletion records (NTFS)</td></tr>
+      <tr><td>auth.log / secure</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/var/log/auth.log &nbsp;|&nbsp; /var/log/secure</td><td>SSH logons, sudo, su, PAM authentication</td></tr>
+      <tr><td>Syslog / messages</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/var/log/syslog &nbsp;|&nbsp; /var/log/messages</td><td>Kernel events, service starts/stops, cron</td></tr>
+      <tr><td>bash_history</td><td><span class="tag tag-lin">Lin</span></td><td class="path">~/.bash_history &nbsp;|&nbsp; /root/.bash_history</td><td>User command history (may be wiped by attacker)</td></tr>
+      <tr><td>wtmp / btmp / lastlog</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/var/log/wtmp &nbsp;|&nbsp; /var/log/btmp &nbsp;|&nbsp; /var/log/lastlog</td><td>Login history, failed logins, last login per user</td></tr>
+      <tr><td>Cron Jobs</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/etc/cron* &nbsp;|&nbsp; /var/spool/cron/ &nbsp;|&nbsp; crontab -l</td><td>Persistence via scheduled execution</td></tr>
+      <tr><td>Systemd Units</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/etc/systemd/system/ &nbsp;|&nbsp; /lib/systemd/system/</td><td>Malicious service persistence</td></tr>
+      <tr><td>SSH Authorized Keys</td><td><span class="tag tag-lin">Lin</span></td><td class="path">~/.ssh/authorized_keys</td><td>Backdoor SSH key persistence</td></tr>
+      <tr><td>/proc filesystem</td><td><span class="tag tag-lin">Lin</span></td><td class="path">/proc/&lt;PID&gt;/{exe,cmdline,net/tcp,maps}</td><td>Live process, memory maps, deleted-but-running binaries</td></tr>
+      <tr><td>macOS Unified Log</td><td><span class="tag tag-mac">Mac</span></td><td class="path">/var/db/diagnostics/ &nbsp;|&nbsp; log show --last 24h</td><td>System-wide event stream (replaces syslog on 10.12+)</td></tr>
+      <tr><td>LaunchAgents / Daemons</td><td><span class="tag tag-mac">Mac</span></td><td class="path">/Library/LaunchAgents/ &nbsp;|&nbsp; ~/Library/LaunchAgents/ &nbsp;|&nbsp; /Library/LaunchDaemons/</td><td>Persistence via launchd (plist files)</td></tr>
+      <tr><td>macOS bash/zsh history</td><td><span class="tag tag-mac">Mac</span></td><td class="path">~/.bash_history &nbsp;|&nbsp; ~/.zsh_history</td><td>User command history</td></tr>
+      <tr><td>Quarantine DB</td><td><span class="tag tag-mac">Mac</span></td><td class="path">~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2</td><td>Downloaded file history (SQLite)</td></tr>
+      <tr><td>FSEvents</td><td><span class="tag tag-mac">Mac</span></td><td class="path">/.fseventsd/</td><td>File system modification journal</td></tr>
+      <tr><td>Pcap / Traffic</td><td><span class="tag tag-net">Net</span></td><td class="path">tcpdump / Wireshark capture file</td><td>Full packet capture for protocol analysis</td></tr>
+      <tr><td>DNS Logs</td><td><span class="tag tag-net">Net</span></td><td class="path">Resolver logs / Syslog / BIND query log</td><td>C2 beaconing, data exfil domains, tunneling</td></tr>
+      <tr><td>Firewall / NetFlow</td><td><span class="tag tag-net">Net</span></td><td class="path">NGFW, SIEM, NetFlow collector</td><td>Lateral movement, ingress/egress anomalies</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</div><!-- /content -->
+
+<script>
+// ═══════════════════════════ DATA ═══════════════════════════
+
+const DATA = {
+
+scope: [
+  { cat:"IR Scoping Checklist", icon:"⊕", color:"var(--scope)", items:[
+    {l:"Confirm legal authorization & written consent is obtained",p:"crit"},
+    {l:"Obtain case number from ticketing system",p:"crit"},
+    {l:"Identify & contact client Point of Contact",p:"crit"},
+    {l:"Determine incident type (ransomware, BEC, intrusion, insider, etc.)",p:"crit"},
+    {l:"Assign severity level (P1–P4) and escalate appropriately",p:"crit"},
+    {l:"Identify affected systems (hostnames, IPs, subnets, cloud instances)",p:"high"},
+    {l:"Determine initial attack vector hypothesis",p:"high"},
+    {l:"Identify affected business units and data types at risk",p:"high"},
+    {l:"Determine if incident is ongoing (active threat actor) or historical",p:"high"},
+    {l:"Assess need for immediate containment vs. covert monitoring",p:"high"},
+    {l:"Document all containment actions taken with timestamps",p:"high"},
+    {l:"Identify any backups and confirm integrity",p:"med"},
+    {l:"Engage legal counsel if PII/PHI/PCI data may be involved",p:"high"},
+    {l:"Notify law enforcement if required (FBI, CISA, etc.)",p:"med"},
+    {l:"Brief internal stakeholders — IT, executive, communications",p:"med"},
+    {l:"Set up secure communication channel (Signal, encrypted email)",p:"high"},
+    {l:"Establish evidence chain of custody from first action",p:"crit"},
+    {l:"Begin incident timeline documentation immediately",p:"crit"},
+    {l:"Identify first responders and assign collection roles",p:"high"},
+    {l:"Confirm memory should be acquired before any reboot",p:"crit"},
+    {l:"Snapshot/image any cloud instances before changes",p:"high"},
+    {l:"Preserve network logs at firewall, proxy, DNS, SIEM",p:"high"},
+    {l:"Collect volatile data (memory, network state) BEFORE disk",p:"crit"},
+    {l:"Identify and preserve any CCTV / physical access logs if relevant",p:"med"},
+    {l:"Document all actions taken in the IR log with timestamps",p:"crit"},
+  ]},
+],
+
+win: [
+  { cat:"System Information", icon:"💻", color:"var(--win)", items:[
+    {l:"OS & hardware overview",c:"Get-ComputerInfo | Select-Object CsName,OsName,OsVersion,OsBuildNumber,OsArchitecture,CsProcessors,CsTotalPhysicalMemory",p:"high"},
+    {l:"Quick systeminfo dump",c:"systeminfo",p:"high"},
+    {l:"BIOS / firmware info",c:"Get-WmiObject -Class Win32_BIOS | Select-Object Manufacturer,Name,Version,ReleaseDate",p:"med"},
+    {l:"Installed patches (most recent first)",c:"Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 20",p:"high"},
+    {l:"Installed software (64-bit)",c:"Get-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* | Select-Object DisplayName,DisplayVersion,Publisher,InstallDate | Sort-Object InstallDate -Descending",p:"high"},
+    {l:"Uptime (last boot time)",c:"(Get-Date) - (gcim Win32_OperatingSystem).LastBootUpTime",p:"med"},
+    {l:"Time zone and current time (UTC)",c:"[System.TimeZoneInfo]::Local; Get-Date -Format 'yyyy-MM-dd HH:mm:ss UTC' -AsUTC",p:"high"},
+    {l:"Environment variables",c:"Get-ChildItem Env: | Sort-Object Name",p:"med"},
+    {l:"Logical drives",c:"Get-PSDrive -PSProvider FileSystem | Select-Object Name,Root,Used,Free",p:"med"},
+  ]},
+  { cat:"Running Processes", icon:"⚙", color:"var(--win)", items:[
+    {l:"All running processes with path",c:"Get-Process | Select-Object Id,Name,Path,CPU,WorkingSet,StartTime | Sort-Object CPU -Descending",p:"crit"},
+    {l:"Process tree with parent PIDs",c:"Get-WmiObject Win32_Process | Select-Object ProcessId,Name,ParentProcessId,CommandLine,ExecutablePath,CreationDate | Sort-Object CreationDate -Descending",p:"crit"},
+    {l:"Processes with no image path (suspicious)",c:"Get-Process | Where-Object {!$_.Path} | Select-Object Id,Name,CPU",p:"crit"},
+    {l:"DLLs loaded by each process",c:"Get-Process | ForEach-Object { $p=$_; $_.Modules | Select-Object @{N='PID';E={$p.Id}},@{N='Proc';E={$p.Name}},FileName } 2>$null",p:"high"},
+    {l:"Unsigned executable check (all processes)",c:"Get-Process | Where-Object {$_.Path} | Get-AuthenticodeSignature | Where-Object Status -ne Valid | Select-Object Path,Status,SignerCertificate",p:"high"},
+    {l:"Processes listening / network activity",c:"Get-NetTCPConnection -State Listen | ForEach-Object { $p=Get-Process -Id $_.OwningProcess -EA SilentlyContinue; [PSCustomObject]@{Port=$_.LocalPort;PID=$_.OwningProcess;Process=$p.Name;Path=$p.Path} }",p:"crit"},
+  ]},
+  { cat:"Network State", icon:"🌐", color:"var(--win)", items:[
+    {l:"Active TCP connections with process names",c:"netstat -anob",p:"crit"},
+    {l:"TCP connections via PowerShell (enriched)",c:"Get-NetTCPConnection | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State,@{N='Process';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).Name}},OwningProcess | Sort-Object State",p:"crit"},
+    {l:"UDP endpoints",c:"Get-NetUDPEndpoint | Select-Object LocalAddress,LocalPort,@{N='Process';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).Name}}",p:"high"},
+    {l:"ARP cache (local network neighbors)",c:"arp -a",p:"high"},
+    {l:"DNS client cache",c:"Get-DnsClientCache | Select-Object Entry,RecordName,Data,Type,TimeToLive",p:"high"},
+    {l:"Network adapters",c:"Get-NetAdapter | Select-Object Name,MacAddress,Status,LinkSpeed,InterfaceDescription",p:"med"},
+    {l:"IP addresses (all adapters)",c:"Get-NetIPAddress | Where-Object AddressFamily -eq IPv4 | Select-Object InterfaceAlias,IPAddress,PrefixLength",p:"med"},
+    {l:"Routing table",c:"route print",p:"med"},
+    {l:"Enabled firewall rules",c:"Get-NetFirewallRule | Where-Object Enabled -eq True | Select-Object DisplayName,Direction,Action,Profile | Sort-Object Direction",p:"high"},
+    {l:"Proxy settings",c:"Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' | Select-Object ProxyServer,ProxyEnable,AutoConfigURL",p:"high"},
+    {l:"Hosts file (check for hijacking)",c:"Get-Content C:\\Windows\\System32\\drivers\\etc\\hosts | Where-Object {$_ -notmatch '^#' -and $_}",p:"high"},
+  ]},
+  { cat:"User Accounts & Sessions", icon:"👤", color:"var(--win)", items:[
+    {l:"Local user accounts",c:"Get-LocalUser | Select-Object Name,SID,Enabled,LastLogon,PasswordLastSet,Description | Sort-Object Enabled -Descending",p:"crit"},
+    {l:"Local group memberships",c:"Get-LocalGroup | ForEach-Object { $g=$_; Get-LocalGroupMember $g -EA SilentlyContinue | Select-Object @{N='Group';E={$g.Name}},Name,ObjectClass }",p:"crit"},
+    {l:"Active logged-in users",c:"query user",p:"crit"},
+    {l:"Current logon sessions",c:"query session",p:"high"},
+    {l:"Logon events (4624) — last 100",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624} -MaxEvents 100 | Select-Object TimeCreated,@{N='User';E={$_.Properties[5].Value}},@{N='LogonType';E={$_.Properties[8].Value}},@{N='SrcIP';E={$_.Properties[18].Value}}",p:"crit"},
+    {l:"Failed logon events (4625) — last 100",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625} -MaxEvents 100 | Select-Object TimeCreated,@{N='User';E={$_.Properties[5].Value}},@{N='SrcIP';E={$_.Properties[19].Value}}",p:"crit"},
+    {l:"Explicit credential use (4648 — runas / pass-the-hash indicator)",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=4648} -MaxEvents 50 | Select-Object TimeCreated,@{N='SubjUser';E={$_.Properties[1].Value}},@{N='TargetUser';E={$_.Properties[5].Value}},@{N='TargetServer';E={$_.Properties[8].Value}}",p:"crit"},
+    {l:"PowerShell history (current user)",c:"Get-Content (Get-PSReadLineOption).HistorySavePath",p:"high"},
+    {l:"PowerShell history (all profiles)",c:"Get-ChildItem 'C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\PowerShell\\PSReadLine\\*.txt' | ForEach-Object { \"=== $($_.FullName) ===\"; Get-Content $_ }",p:"high"},
+    {l:"User profile directories (access times)",c:"Get-ChildItem C:\\Users -Directory | Select-Object Name,LastWriteTime,CreationTime | Sort-Object LastWriteTime -Descending",p:"med"},
+  ]},
+  { cat:"Persistence Mechanisms", icon:"🔗", color:"var(--win)", items:[
+    {l:"Scheduled tasks (summary)",c:"Get-ScheduledTask | Where-Object State -ne Disabled | Select-Object TaskName,TaskPath,State,@{N='Action';E={($_.Actions.Execute) -join ';'}} | Sort-Object TaskPath",p:"crit"},
+    {l:"Services with binary paths",c:"Get-WmiObject Win32_Service | Select-Object Name,State,StartMode,StartName,PathName | Where-Object State -eq Running",p:"crit"},
+    {l:"Registry Run keys (HKLM)",c:"Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run' -EA SilentlyContinue",p:"crit"},
+    {l:"Registry Run keys (HKCU)",c:"Get-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run' -EA SilentlyContinue",p:"crit"},
+    {l:"Winlogon keys (shell hijacking)",c:"Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' | Select-Object Shell,Userinit",p:"high"},
+    {l:"WMI event subscriptions (filters)",c:"Get-WMIObject -Namespace root\\subscription -Class __EventFilter 2>$null | Select-Object Name,Query",p:"crit"},
+    {l:"WMI consumers",c:"Get-WMIObject -Namespace root\\subscription -Class __EventConsumer 2>$null",p:"crit"},
+    {l:"Startup folders (user + common)",c:"Get-ChildItem \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\",\"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\StartUp\" -EA SilentlyContinue",p:"high"},
+    {l:"Browser extensions (Chrome)",c:"Get-ChildItem \"$env:LOCALAPPDATA\\Google\\Chrome\\User Data\\Default\\Extensions\" -Directory -EA SilentlyContinue | Select-Object Name,LastWriteTime",p:"med"},
+    {l:"Image File Execution Options (debugger hijack)",c:"Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options' | Where-Object {(Get-ItemProperty $_.PSPath).Debugger} | Select-Object PSChildName,@{N='Debugger';E={(Get-ItemProperty $_.PSPath).Debugger}}",p:"crit"},
+  ]},
+  { cat:"Event Log Analysis", icon:"📋", color:"var(--win)", items:[
+    {l:"Event log sizes & records",c:"Get-EventLog -List | Select-Object Log,MaximumKilobytes,Entries | Sort-Object Entries -Descending",p:"med"},
+    {l:"Security log cleared (event 1102)",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=1102} -EA SilentlyContinue | Select-Object TimeCreated,@{N='ClearedBy';E={$_.Properties[1].Value}}",p:"crit"},
+    {l:"New service installed (7045)",c:"Get-WinEvent -FilterHashtable @{LogName='System';Id=7045} -MaxEvents 50 -EA SilentlyContinue | Select-Object TimeCreated,@{N='Service';E={$_.Properties[0].Value}},@{N='ImagePath';E={$_.Properties[1].Value}}",p:"crit"},
+    {l:"Process creation with commandline (4688)",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688} -MaxEvents 200 -EA SilentlyContinue | Select-Object TimeCreated,@{N='Process';E={$_.Properties[5].Value}},@{N='CmdLine';E={$_.Properties[8].Value}},@{N='User';E={$_.Properties[1].Value}}",p:"crit"},
+    {l:"Privilege escalation — special logon (4672)",c:"Get-WinEvent -FilterHashtable @{LogName='Security';Id=4672} -MaxEvents 50 -EA SilentlyContinue | Select-Object TimeCreated,@{N='User';E={$_.Properties[1].Value}}",p:"high"},
+    {l:"PowerShell script block log (4104)",c:"Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational';Id=4104} -MaxEvents 50 -EA SilentlyContinue | Select-Object TimeCreated,@{N='Script';E={$_.Properties[2].Value}}",p:"crit"},
+    {l:"Export Security log to EVTX",c:"wevtutil epl Security C:\\DS7IRC\\Security.evtx /ow:true",p:"high"},
+    {l:"Export System log to EVTX",c:"wevtutil epl System C:\\DS7IRC\\System.evtx /ow:true",p:"high"},
+  ]},
+  { cat:"File System Artifacts", icon:"📁", color:"var(--win)", items:[
+    {l:"Prefetch files (last executed)",c:"Get-ChildItem C:\\Windows\\Prefetch\\*.pf | Select-Object Name,LastWriteTime,CreationTime | Sort-Object LastWriteTime -Descending | Select-Object -First 30",p:"high"},
+    {l:"Recently modified files in System32 (last 48h)",c:"Get-ChildItem C:\\Windows\\System32 -File | Where-Object LastWriteTime -gt (Get-Date).AddHours(-48) | Select-Object Name,LastWriteTime,Length | Sort-Object LastWriteTime -Descending",p:"crit"},
+    {l:"Files in Temp directories",c:"Get-ChildItem $env:TEMP,C:\\Windows\\Temp -File -EA SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Sort-Object LastWriteTime -Descending",p:"high"},
+    {l:"Recent user downloads",c:"Get-ChildItem $env:USERPROFILE\\Downloads -File -EA SilentlyContinue | Select-Object Name,Length,LastWriteTime | Sort-Object LastWriteTime -Descending",p:"high"},
+    {l:"Alternate data streams (ADS) in Temp",c:"Get-Item \"$env:TEMP\\*\" | Get-Item -Stream * -EA SilentlyContinue | Where-Object Stream -ne ':$DATA'",p:"high"},
+    {l:"Hash a specific file (SHA-256)",c:"Get-FileHash <filepath> -Algorithm SHA256",p:"med"},
+    {l:"Shadow copies (VSS)",c:"vssadmin list shadows",p:"high"},
+    {l:"Recycle bin contents",c:"Get-ChildItem 'C:\\$Recycle.Bin' -Recurse -Force -EA SilentlyContinue | Select-Object FullName,Length,LastWriteTime",p:"med"},
+    {l:"Executable files in AppData/Roaming (unusual)",c:"Get-ChildItem $env:APPDATA -Recurse -Include *.exe,*.dll,*.ps1,*.bat,*.vbs -EA SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Sort-Object LastWriteTime -Descending",p:"crit"},
+  ]},
+],
+
+lin: [
+  { cat:"System Identification", icon:"🐧", color:"var(--lin)", items:[
+    {l:"OS and kernel version",c:"uname -a && cat /etc/os-release",p:"high"},
+    {l:"Hostname and IP",c:"hostname -f && ip addr show",p:"high"},
+    {l:"Uptime and load average",c:"uptime",p:"med"},
+    {l:"Current date/time (UTC)",c:"date -u",p:"high"},
+    {l:"Hardware summary",c:"lscpu && free -h && lsblk",p:"med"},
+    {l:"Mounted filesystems",c:"mount | column -t && df -h",p:"med"},
+    {l:"Loaded kernel modules (check for rootkit modules)",c:"lsmod | sort",p:"high"},
+    {l:"Kernel messages (dmesg — driver/hardware events)",c:"dmesg | tail -100",p:"med"},
+    {l:"Environment (root user)",c:"env",p:"med"},
+  ]},
+  { cat:"Running Processes", icon:"⚙", color:"var(--lin)", items:[
+    {l:"All processes (full detail)",c:"ps auxww --forest",p:"crit"},
+    {l:"Processes by CPU usage",c:"ps aux --sort=-%cpu | head -20",p:"high"},
+    {l:"Hidden processes (compare /proc vs ps)",c:"ls /proc | grep -E '^[0-9]+$' | sort -n > /tmp/proc_pids.txt && ps aux | awk 'NR>1{print $2}' | sort -n > /tmp/ps_pids.txt && diff /tmp/proc_pids.txt /tmp/ps_pids.txt",p:"crit"},
+    {l:"Open files per process",c:"lsof -p <PID>",p:"high"},
+    {l:"All network connections with PID",c:"lsof -i -n -P",p:"crit"},
+    {l:"Deleted files held open (memory-only malware)",c:"lsof +L1",p:"crit"},
+    {l:"Check process binary path (detect deleted executables)",c:"ls -la /proc/<PID>/exe",p:"crit"},
+    {l:"Process command line",c:"cat /proc/<PID>/cmdline | tr '\\0' ' '",p:"high"},
+    {l:"Process environment variables",c:"cat /proc/<PID>/environ | tr '\\0' '\\n'",p:"high"},
+    {l:"Process memory maps",c:"cat /proc/<PID>/maps",p:"high"},
+  ]},
+  { cat:"Network State", icon:"🌐", color:"var(--lin)", items:[
+    {l:"All listening/established connections (ss)",c:"ss -tulpn",p:"crit"},
+    {l:"All connections with process (netstat)",c:"netstat -tulpn 2>/dev/null || ss -tulpn",p:"crit"},
+    {l:"Established connections only",c:"ss -tnp state established",p:"crit"},
+    {l:"ARP cache",c:"arp -an",p:"high"},
+    {l:"Routing table",c:"ip route show && route -n",p:"high"},
+    {l:"Network interfaces",c:"ip link show && ip addr show",p:"med"},
+    {l:"DNS resolver config",c:"cat /etc/resolv.conf",p:"high"},
+    {l:"Hosts file (check for poisoning)",c:"cat /etc/hosts",p:"high"},
+    {l:"iptables / firewall rules",c:"iptables -L -n -v --line-numbers && ip6tables -L -n -v 2>/dev/null",p:"high"},
+    {l:"nftables rules (newer systems)",c:"nft list ruleset 2>/dev/null",p:"high"},
+    {l:"Active WiFi connections",c:"iwconfig 2>/dev/null || nmcli con show --active",p:"med"},
+    {l:"Capture live traffic (first 1000 packets)",c:"tcpdump -i any -nn -c 1000 -w /tmp/capture.pcap",p:"high"},
+  ]},
+  { cat:"User Accounts & Sessions", icon:"👤", color:"var(--lin)", items:[
+    {l:"All user accounts",c:"cat /etc/passwd | column -t -s:",p:"crit"},
+    {l:"Users with shell access (no nologin)",c:"grep -v '/nologin\\|/false' /etc/passwd",p:"crit"},
+    {l:"Users with UID 0 (root-equivalent)",c:"awk -F: '$3==0{print}' /etc/passwd",p:"crit"},
+    {l:"Currently logged-in users",c:"who -a && w",p:"crit"},
+    {l:"Login history",c:"last -F | head -50",p:"crit"},
+    {l:"Failed login attempts",c:"lastb -F 2>/dev/null | head -30 || grep 'Failed password' /var/log/auth.log | tail -50",p:"crit"},
+    {l:"Last login per user",c:"lastlog | grep -v 'Never'",p:"high"},
+    {l:"SSH authorized keys (all users)",c:"find /home /root -name 'authorized_keys' -exec echo '=== {} ===' \\; -exec cat {} \\; 2>/dev/null",p:"crit"},
+    {l:"Sudo access granted",c:"cat /etc/sudoers && ls /etc/sudoers.d/ 2>/dev/null",p:"crit"},
+    {l:"Recent sudo usage",c:"grep sudo /var/log/auth.log | tail -50",p:"high"},
+    {l:"Bash history (all users)",c:"for f in /home/*/.bash_history /root/.bash_history; do echo \"=== $f ===\"; cat \"$f\" 2>/dev/null; done",p:"crit"},
+  ]},
+  { cat:"Persistence Mechanisms", icon:"🔗", color:"var(--lin)", items:[
+    {l:"Cron jobs (root)",c:"crontab -l && cat /etc/crontab && ls -la /etc/cron*",p:"crit"},
+    {l:"All user cron jobs",c:"for u in $(cut -f1 -d: /etc/passwd); do echo \"=== $u ===\"; crontab -u $u -l 2>/dev/null; done",p:"crit"},
+    {l:"Enabled systemd services",c:"systemctl list-units --type=service --state=running",p:"crit"},
+    {l:"All enabled systemd unit files",c:"systemctl list-unit-files --state=enabled",p:"high"},
+    {l:"Recently modified systemd units",c:"find /etc/systemd /lib/systemd -name '*.service' -newer /etc/passwd 2>/dev/null",p:"crit"},
+    {l:"rc.local (legacy init persistence)",c:"cat /etc/rc.local 2>/dev/null",p:"high"},
+    {l:"Init.d scripts",c:"ls -la /etc/init.d/",p:"high"},
+    {l:"AT jobs",c:"atq 2>/dev/null",p:"high"},
+    {l:"Shell profile files (check for backdoors)",c:"for f in /etc/profile /etc/bashrc /root/.bashrc /root/.profile; do echo \"=== $f ===\"; cat \"$f\" 2>/dev/null; done",p:"crit"},
+    {l:"SUID/SGID binaries (unexpected)",c:"find / -perm /6000 -type f 2>/dev/null | grep -v '/proc\\|/sys'",p:"crit"},
+    {l:"World-writable directories",c:"find / -xdev -type d -perm -0002 2>/dev/null | grep -v proc",p:"high"},
+    {l:"Recently modified files in /tmp /var/tmp",c:"find /tmp /var/tmp -type f -newer /etc/passwd 2>/dev/null",p:"crit"},
+  ]},
+  { cat:"Log Analysis", icon:"📋", color:"var(--lin)", items:[
+    {l:"Auth log (SSH/sudo/login)",c:"tail -200 /var/log/auth.log 2>/dev/null || tail -200 /var/log/secure",p:"crit"},
+    {l:"Syslog / messages",c:"tail -200 /var/log/syslog 2>/dev/null || tail -200 /var/log/messages",p:"high"},
+    {l:"SSH login attempts (brute force check)",c:"grep 'Invalid user\\|Failed password' /var/log/auth.log | awk '{print $NF}' | sort | uniq -c | sort -rn | head -20",p:"crit"},
+    {l:"Web server logs (Apache/Nginx)",c:"tail -100 /var/log/apache2/access.log 2>/dev/null; tail -100 /var/log/nginx/access.log 2>/dev/null",p:"high"},
+    {l:"Kernel audit log",c:"tail -100 /var/log/audit/audit.log 2>/dev/null",p:"high"},
+    {l:"Journald logs (systemd systems)",c:"journalctl --since '24 hours ago' --no-pager | tail -200",p:"high"},
+    {l:"Journald — suspicious service start/stop",c:"journalctl -u <servicename> --no-pager | tail -50",p:"high"},
+    {l:"Check for cleared/truncated logs",c:"find /var/log -name '*.log' -empty 2>/dev/null",p:"crit"},
+  ]},
+],
+
+mac: [
+  { cat:"System Identification", icon:"🍎", color:"var(--mac)", items:[
+    {l:"OS version",c:"sw_vers && uname -a",p:"high"},
+    {l:"Hardware model / serial",c:"system_profiler SPHardwareDataType",p:"med"},
+    {l:"Uptime & load",c:"uptime && sysctl vm.loadavg",p:"med"},
+    {l:"Current date/time UTC",c:"date -u",p:"high"},
+    {l:"Hostname and IP",c:"hostname && ifconfig | grep 'inet '",p:"high"},
+    {l:"SIP status (System Integrity Protection)",c:"csrutil status",p:"high"},
+    {l:"Gatekeeper status",c:"spctl --status",p:"med"},
+    {l:"Mounted volumes",c:"mount | column -t",p:"med"},
+    {l:"Disk usage",c:"df -h",p:"med"},
+  ]},
+  { cat:"Processes & Network", icon:"⚙", color:"var(--mac)", items:[
+    {l:"All running processes",c:"ps auxww",p:"crit"},
+    {l:"Network connections with PIDs",c:"lsof -i -n -P",p:"crit"},
+    {l:"Listening services",c:"netstat -an | grep LISTEN",p:"crit"},
+    {l:"All established connections",c:"netstat -an | grep ESTABLISHED",p:"crit"},
+    {l:"ARP cache",c:"arp -an",p:"high"},
+    {l:"Routing table",c:"netstat -rn",p:"med"},
+    {l:"DNS config",c:"scutil --dns",p:"high"},
+    {l:"Hosts file",c:"cat /etc/hosts",p:"high"},
+    {l:"Firewall status (pf)",c:"pfctl -sa 2>/dev/null",p:"high"},
+    {l:"Application Firewall status",c:"defaults read /Library/Preferences/com.apple.alf globalstate",p:"med"},
+    {l:"Capture traffic",c:"sudo tcpdump -i any -nn -c 500 -w /tmp/mac_capture.pcap",p:"high"},
+  ]},
+  { cat:"User Accounts & Sessions", icon:"👤", color:"var(--mac)", items:[
+    {l:"All users (Directory Services)",c:"dscl . list /Users | grep -v '^_'",p:"crit"},
+    {l:"User account details",c:"dscl . read /Users/<username>",p:"high"},
+    {l:"Currently logged-in users",c:"who -a && w",p:"crit"},
+    {l:"Login history",c:"last -F | head -40",p:"crit"},
+    {l:"Admin group members",c:"dscl . read /Groups/admin GroupMembership",p:"crit"},
+    {l:"Bash/zsh history",c:"cat ~/.bash_history 2>/dev/null; cat ~/.zsh_history 2>/dev/null",p:"high"},
+    {l:"SSH authorized keys",c:"cat ~/.ssh/authorized_keys 2>/dev/null",p:"crit"},
+    {l:"SSH known hosts",c:"cat ~/.ssh/known_hosts 2>/dev/null",p:"med"},
+  ]},
+  { cat:"Persistence (launchd)", icon:"🔗", color:"var(--mac)", items:[
+    {l:"All launch agents/daemons",c:"launchctl list | grep -v com.apple",p:"crit"},
+    {l:"User LaunchAgents",c:"ls -la ~/Library/LaunchAgents/ 2>/dev/null",p:"crit"},
+    {l:"System LaunchAgents",c:"ls -la /Library/LaunchAgents/ 2>/dev/null",p:"crit"},
+    {l:"System LaunchDaemons",c:"ls -la /Library/LaunchDaemons/ 2>/dev/null",p:"crit"},
+    {l:"Inspect suspicious plist",c:"cat /Library/LaunchAgents/<name>.plist",p:"high"},
+    {l:"Login items (GUI apps)",c:"osascript -e 'tell application \"System Events\" to get the name of every login item'",p:"high"},
+    {l:"Cron jobs",c:"crontab -l 2>/dev/null && ls /etc/cron* 2>/dev/null",p:"high"},
+    {l:"Shell profile files",c:"cat ~/.zprofile ~/.zshrc ~/.bash_profile ~/.bashrc 2>/dev/null",p:"high"},
+    {l:"SUID binaries",c:"find / -perm +6000 -type f 2>/dev/null | grep -v '/System\\|/usr/bin\\|/usr/sbin' | head -20",p:"high"},
+    {l:"Recently downloaded apps (quarantine DB)",c:"sqlite3 ~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2 'SELECT * FROM LSQuarantineEvent ORDER BY LSQuarantineTimeStamp DESC LIMIT 30' 2>/dev/null",p:"high"},
+  ]},
+  { cat:"Logs & Artifacts", icon:"📋", color:"var(--mac)", items:[
+    {l:"Unified log — last 1 hour",c:"log show --last 1h --info 2>/dev/null | tail -200",p:"high"},
+    {l:"Unified log — authentication events",c:"log show --predicate 'eventMessage contains \"authentication\"' --last 24h --info 2>/dev/null | tail -100",p:"crit"},
+    {l:"System log",c:"tail -200 /var/log/system.log 2>/dev/null",p:"high"},
+    {l:"Install log (new software)",c:"tail -200 /var/log/install.log",p:"high"},
+    {l:"FSEvents (file system events)",c:"ls -la /.fseventsd/",p:"med"},
+    {l:"Spotlight metadata (file access)",c:"mdls <filepath>",p:"med"},
+    {l:"Gatekeeper assess (check if binary is allowed)",c:"spctl --assess --type execute <filepath> -v",p:"high"},
+    {l:"Code signature check",c:"codesign -dv --verbose=4 <filepath> 2>&1",p:"high"},
+  ]},
+],
+
+cisco: [
+  { cat:"First Actions (Enable Mode)", icon:"📡", color:"var(--cisco)", items:[
+    {l:"Enter privileged exec mode",c:"enable",p:"crit"},
+    {l:"Enable terminal logging & syslog before making changes",c:"terminal monitor\nlogging buffered 64000 debugging\nlogging host <SYSLOG_SERVER_IP>",p:"crit"},
+    {l:"Disable debugging before starting (if unknown state)",c:"undebug all",p:"high"},
+    {l:"Set timestamps on logs (critical for chain of custody)",c:"service timestamps log datetime msec\nservice timestamps debug datetime msec",p:"crit"},
+    {l:"Show current date/time",c:"show clock detail",p:"high"},
+    {l:"Show IOS version & hardware",c:"show version",p:"high"},
+  ]},
+  { cat:"Configuration & State", icon:"⚙", color:"var(--cisco)", items:[
+    {l:"Running configuration (full)",c:"show running-config",p:"crit"},
+    {l:"Startup configuration (compare for tampering)",c:"show startup-config",p:"crit"},
+    {l:"Configuration change history (if archive configured)",c:"show archive log config all",p:"high"},
+    {l:"All interface status and IP",c:"show ip interface brief",p:"high"},
+    {l:"Detailed interface counters (errors, drops)",c:"show interfaces",p:"high"},
+    {l:"SNMP communities (check for unauthorized read-write)",c:"show snmp community",p:"crit"},
+    {l:"AAA authentication config",c:"show aaa servers\nshow aaa sessions",p:"high"},
+    {l:"VTY & console access config",c:"show line vty 0 15\nshow line con 0",p:"high"},
+  ]},
+  { cat:"Network State", icon:"🌐", color:"var(--cisco)", items:[
+    {l:"ARP table",c:"show arp",p:"crit"},
+    {l:"IP routing table",c:"show ip route",p:"high"},
+    {l:"Routing protocols summary",c:"show ip protocols",p:"high"},
+    {l:"BGP summary (if running BGP)",c:"show ip bgp summary",p:"high"},
+    {l:"OSPF neighbor state",c:"show ip ospf neighbor",p:"high"},
+    {l:"MAC address table (L2 switches)",c:"show mac address-table",p:"crit"},
+    {l:"CDP neighbors (adjacent devices)",c:"show cdp neighbors detail",p:"high"},
+    {l:"LLDP neighbors",c:"show lldp neighbors detail",p:"high"},
+    {l:"Spanning tree status",c:"show spanning-tree",p:"med"},
+    {l:"NAT translations (check for unauthorized NAT)",c:"show ip nat translations verbose",p:"crit"},
+    {l:"Active VPN tunnels (IPSec)",c:"show crypto session\nshow crypto isakmp sa\nshow crypto ipsec sa",p:"crit"},
+  ]},
+  { cat:"Access Control & Security", icon:"🔒", color:"var(--cisco)", items:[
+    {l:"All access control lists",c:"show access-lists",p:"crit"},
+    {l:"ACL applied to interfaces",c:"show ip interface | include access list",p:"crit"},
+    {l:"Currently logged-in users",c:"show users",p:"crit"},
+    {l:"User account database",c:"show run | include username",p:"crit"},
+    {l:"Login failures",c:"show login failures",p:"crit"},
+    {l:"AAA accounting records",c:"show aaa accounting",p:"high"},
+    {l:"SSH configuration",c:"show ip ssh",p:"high"},
+    {l:"Active SSH sessions",c:"show ssh",p:"crit"},
+    {l:"HTTP server status (disable if not needed)",c:"show ip http server status\nshow ip http secure-server status",p:"high"},
+    {l:"Zone-based firewall policy",c:"show policy-map type inspect zone-pair",p:"high"},
+  ]},
+  { cat:"Logging & Forensics", icon:"📋", color:"var(--cisco)", items:[
+    {l:"Local log buffer (most recent events)",c:"show logging",p:"crit"},
+    {l:"Process CPU history (detect CPU spike attacks)",c:"show processes cpu history",p:"high"},
+    {l:"Process CPU sorted (current)",c:"show processes cpu sorted",p:"high"},
+    {l:"Memory usage",c:"show processes memory sorted",p:"med"},
+    {l:"IP accounting (traffic summary per prefix)",c:"show ip accounting",p:"high"},
+    {l:"NetFlow cache (if configured)",c:"show ip cache flow",p:"high"},
+    {l:"EEM applets (check for malicious automation)",c:"show event manager policy registered",p:"crit"},
+    {l:"Tcl scripts installed (potential backdoor)",c:"show scripting tcl status\ndir flash: | include .tcl",p:"crit"},
+    {l:"Files on flash (check for unusual files)",c:"dir flash:\ndir nvram:",p:"high"},
+    {l:"MD5 hash of IOS image (verify integrity)",c:"verify /md5 flash:<ios-image.bin>",p:"crit"},
+    {l:"Enabled debugging sessions (caution on live router)",c:"show debug",p:"high"},
+  ]},
+],
+
+net: [
+  { cat:"Packet Capture", icon:"📡", color:"var(--net)", items:[
+    {l:"Capture all traffic on interface (Linux/macOS)",c:"tcpdump -i <iface> -nn -s0 -w /tmp/capture.pcap",p:"crit"},
+    {l:"Capture specific host traffic",c:"tcpdump -i <iface> -nn host <IP> -w /tmp/host_capture.pcap",p:"high"},
+    {l:"Capture specific port",c:"tcpdump -i <iface> -nn port 443 or port 80 -w /tmp/web.pcap",p:"high"},
+    {l:"Capture with rotating files (100MB each, 10 files)",c:"tcpdump -i <iface> -nn -s0 -C 100 -W 10 -w /tmp/rot_capture.pcap",p:"high"},
+    {l:"Read pcap and display",c:"tcpdump -r /tmp/capture.pcap -nn -A | head -200",p:"med"},
+    {l:"Wireshark filter — DNS traffic",c:"dns",p:"med"},
+    {l:"Wireshark filter — HTTP POST requests",c:"http.request.method == POST",p:"high"},
+    {l:"Wireshark filter — Large outbound transfers (potential exfil)",c:"ip.dst != 192.168.0.0/16 && frame.len > 1400",p:"crit"},
+    {l:"Wireshark filter — Suspicious TLS (self-signed, unusual SNI)",c:"tls.handshake.type == 1",p:"high"},
+    {l:"Extract files from pcap (Wireshark)",c:"File → Export Objects → HTTP/SMB",p:"high"},
+  ]},
+  { cat:"Network Scanning & Discovery", icon:"🔍", color:"var(--net)", items:[
+    {l:"Quick host discovery on subnet",c:"nmap -sn 192.168.1.0/24",p:"high"},
+    {l:"Full port scan (top 1000 ports)",c:"nmap -sV -sC -O <target-IP>",p:"high"},
+    {l:"All ports scan (slow, thorough)",c:"nmap -p- -sV <target-IP>",p:"high"},
+    {l:"Scan for common IR-relevant services",c:"nmap -p 21,22,23,25,53,80,443,445,3389,5985,5986,8080,8443 -sV <target>",p:"high"},
+    {l:"UDP scan (DNS, SNMP, NTP)",c:"nmap -sU -p 53,161,123,500 <target>",p:"med"},
+    {l:"OS detection",c:"nmap -O <target>",p:"med"},
+    {l:"Output to all formats for reporting",c:"nmap -sV <target> -oA /tmp/nmap_output",p:"med"},
+    {l:"Script scan — SMB vulnerabilities",c:"nmap --script smb-vuln* -p 445 <target>",p:"high"},
+    {l:"Masscan (fast wide sweep — use with caution)",c:"masscan <subnet>/24 -p0-65535 --rate=10000",p:"high"},
+  ]},
+  { cat:"DNS Investigation", icon:"🌐", color:"var(--net)", items:[
+    {l:"Resolve hostname to IP",c:"nslookup <hostname> && dig <hostname>",p:"med"},
+    {l:"Reverse DNS lookup (IP to hostname)",c:"dig -x <IP>",p:"high"},
+    {l:"Full DNS record enumeration",c:"dig <domain> ANY +noall +answer",p:"high"},
+    {l:"MX records (mail server — check for BEC targeting)",c:"dig MX <domain>",p:"high"},
+    {l:"TXT records (SPF, DKIM — verify email auth)",c:"dig TXT <domain>",p:"high"},
+    {l:"Check for DNS zone transfer (misconfiguration)",c:"dig axfr @<nameserver> <domain>",p:"high"},
+    {l:"Query specific DNS server",c:"dig @8.8.8.8 <domain> A",p:"med"},
+    {l:"Trace DNS resolution path",c:"dig +trace <domain>",p:"med"},
+    {l:"Check domain against common threat feeds (manual)",c:"dig <suspicious-domain>.malwaredomainlist.com",p:"high"},
+    {l:"Windows — flush DNS cache after capturing",c:"ipconfig /flushdns",p:"med"},
+  ]},
+  { cat:"IP Intelligence & IOC Pivoting", icon:"⊕", color:"var(--net)", items:[
+    {l:"WHOIS lookup for IP/domain",c:"whois <IP or domain>",p:"high"},
+    {l:"Traceroute to suspicious host",c:"traceroute <IP>  # Linux/macOS\ntracert <IP>    # Windows",p:"med"},
+    {l:"BGP path / ASN for IP",c:"whois -h whois.cymru.com \" -v <IP>\"",p:"high"},
+    {l:"Test if IP is a Tor exit node (manual)",c:"curl -s https://check.torproject.org/exit-addresses | grep <IP>",p:"high"},
+    {l:"Hash lookup (VirusTotal — manual browser lookup)",c:"# SHA256 hash → search on virustotal.com/gui/search",p:"med"},
+    {l:"SSL certificate info for suspicious host",c:"openssl s_client -connect <host>:443 </dev/null 2>/dev/null | openssl x509 -noout -text",p:"high"},
+    {l:"Check geolocation of IP (curl-based)",c:"curl -s https://ipinfo.io/<IP>/json",p:"med"},
+  ]},
+  { cat:"Lateral Movement Detection", icon:"⚠", color:"var(--net)", items:[
+    {l:"SMB connections (Windows — source of lateral movement)",c:"# Windows: check event ID 4648 + 445 connections\nGet-NetTCPConnection | Where-Object RemotePort -eq 445",p:"crit"},
+    {l:"WMI connections (port 135 + DCOM high ports)",c:"Get-NetTCPConnection | Where-Object RemotePort -eq 135",p:"crit"},
+    {l:"RDP connections (port 3389)",c:"netstat -anob | findstr 3389  # Windows\nnetstat -an | grep 3389        # Linux",p:"crit"},
+    {l:"PsExec artifacts (Windows — Service PSEXESVC)",c:"Get-Service PSEXESVC -EA SilentlyContinue",p:"crit"},
+    {l:"WinRM connections (port 5985/5986)",c:"Get-NetTCPConnection | Where-Object {$_.RemotePort -in 5985,5986}",p:"crit"},
+    {l:"SSH connections inbound",c:"netstat -an | grep ':22 '",p:"high"},
+    {l:"LDAP queries from non-DC hosts (port 389/636)",c:"# Check firewall logs for port 389/636 to DC IPs from unexpected hosts",p:"high"},
+  ]},
+],
+
+};
+
+// ═══════════════════════════ RENDER ═══════════════════════════
+
+function buildChecklist(tabId, containerId, data) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  let html = `<div class="section-progress">
+    <div class="progress-track"><div class="progress-fill" id="bar-${tabId}" style="width:0%"></div></div>
+    <span class="progress-count" id="cnt-${tabId}">0 / 0</span>
+    <span class="progress-label">completed</span>
+  </div>`;
+  data.forEach((cat, ci) => {
+    html += `<div class="category" id="cat-${tabId}-${ci}">
+      <div class="cat-header" onclick="toggleCat(this)">
+        <div class="cat-header-left">
+          <span class="cat-icon">${cat.icon}</span>
+          <div>
+            <div class="cat-title" style="color:${cat.color}">${cat.cat}</div>
+            <div class="cat-count">${cat.items.length} items</div>
+          </div>
+        </div>
+        <span class="cat-chevron">▼</span>
+      </div>
+      <div class="cat-body">`;
+    cat.items.forEach((item, ii) => {
+      const id = `chk-${tabId}-${ci}-${ii}`;
+      const pTag = item.p ? `<span class="priority p-${item.p}">${item.p.toUpperCase()}</span>` : '';
+      const cmd = item.c ? `<code class="cmd-text${item.c.includes('\n')?'  multi':''}">${escHtml(item.c)}</code>` : '';
+      const copyBtn = item.c ? `<button class="copy-btn" onclick="copyText(this,'${escAttr(item.c)}')">Copy</button>` : '';
+      html += `<div class="check-item" id="row-${id}" data-search="${(item.l+(item.c||'')+(item.desc||'')).toLowerCase()}">
+        <input type="checkbox" class="chk" id="${id}" data-tab="${tabId}" onchange="tickItem(this)">
+        <div class="item-content">
+          <label class="item-label" for="${id}">${item.l}</label>
+          ${cmd}
+          ${item.desc ? `<div class="item-desc">${item.desc}</div>` : ''}
+        </div>
+        <div class="item-actions">${pTag}${copyBtn}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  container.innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+
+function toggleCat(header) {
+  header.closest('.category').classList.toggle('open');
+}
+
+function copyText(btn, text) {
+  navigator.clipboard.writeText(text.replace(/\\n/g,'\n').replace(/\\\\/g,'\\').replace(/\\'/g,"'")).then(() => {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ═══════════════════════════ PROGRESS ═══════════════════════════
+
+const STORAGE_KEY = 'ds7irc_cl_v1';
+let state = {};
+try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e){}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function tickItem(chk) {
+  const id = chk.id;
+  state[id] = chk.checked;
+  const row = document.getElementById('row-' + id);
+  row.classList.toggle('done', chk.checked);
+  saveState();
+  updateProgress(chk.dataset.tab);
+}
+
+function updateProgress(tabId) {
+  const all = document.querySelectorAll(`#sp-${tabId} .chk`);
+  const done = Array.from(all).filter(c => c.checked).length;
+  const pct = all.length ? Math.round(done/all.length*100) : 0;
+  const bar = document.getElementById('bar-' + tabId);
+  const cnt = document.getElementById('cnt-' + tabId);
+  const prog = document.getElementById('prog-' + tabId);
+  if (bar) bar.style.width = pct + '%';
+  if (cnt) cnt.textContent = `${done} / ${all.length}`;
+  if (prog) prog.textContent = pct + '%';
+}
+
+function loadCheckState() {
+  Object.keys(state).forEach(id => {
+    const chk = document.getElementById(id);
+    if (chk && state[id]) {
+      chk.checked = true;
+      const row = document.getElementById('row-' + id);
+      if (row) row.classList.add('done');
+    }
+  });
+  ['scope','win','lin','mac','cisco','net'].forEach(updateProgress);
+}
+
+function clearAll() {
+  if (!confirm('Reset all checklist progress?')) return;
+  state = {};
+  saveState();
+  document.querySelectorAll('.chk').forEach(c => c.checked = false);
+  document.querySelectorAll('.check-item').forEach(r => r.classList.remove('done'));
+  ['scope','win','lin','mac','cisco','net'].forEach(updateProgress);
+}
+
+// ═══════════════════════════ TABS ═══════════════════════════
+
+const TABS = ['scope','win','lin','mac','cisco','net','artifacts'];
+function switchTab(id, btn) {
+  TABS.forEach(t => {
+    document.getElementById('tab-' + t)?.classList.remove('active');
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id)?.classList.add('active');
+  btn.classList.add('active');
+}
+
+// ═══════════════════════════ SEARCH ═══════════════════════════
+
+function filterItems(query) {
+  const q = query.toLowerCase().trim();
+  // Show all tabs if there's a query, open all categories
+  document.querySelectorAll('.check-item').forEach(row => {
+    const match = !q || row.dataset.search?.includes(q);
+    row.style.display = match ? '' : 'none';
+  });
+  if (q) {
+    document.querySelectorAll('.category').forEach(c => c.classList.add('open'));
+  }
+}
+
+// ═══════════════════════════ SCOPING ═══════════════════════════
+
+const SCOPE_FIELDS = ['sc-case','sc-ic','sc-detected','sc-reported','sc-type','sc-severity',
+                      'sc-systems','sc-bu','sc-poc','sc-vector','sc-containment','sc-iocs','sc-notes'];
+const SCOPE_KEY = 'ds7irc_scope_v1';
+
+function saveScopeField(el) {
+  const data = {};
+  SCOPE_FIELDS.forEach(id => { const e = document.getElementById(id); if(e) data[id] = e.value; });
+  localStorage.setItem(SCOPE_KEY, JSON.stringify(data));
+}
+
+function loadScopeFields() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SCOPE_KEY));
+    if (!data) return;
+    SCOPE_FIELDS.forEach(id => { const e = document.getElementById(id); if(e && data[id]) e.value = data[id]; });
+  } catch(e){}
+}
+
+function downloadScope() {
+  const g = id => document.getElementById(id)?.value || '[not filled]';
+  const content = `========================================================
+  DARKSTACK7 — INCIDENT SCOPING DOCUMENT
+  DS7IRC v2.0  |  https://www.darkstack7.com
+  Generated: ${new Date().toISOString()}
+========================================================
+Case / Ticket Number   : ${g('sc-case')}
+Incident Commander     : ${g('sc-ic')}
+Date/Time Detected UTC : ${g('sc-detected')}
+Date/Time Reported UTC : ${g('sc-reported')}
+Incident Type          : ${g('sc-type')}
+Severity               : ${g('sc-severity')}
+Affected Systems       :
+${g('sc-systems').split('\n').map(l=>'  '+l).join('\n')}
+Affected Business Unit : ${g('sc-bu')}
+Client POC             : ${g('sc-poc')}
+Initial Attack Vector  : ${g('sc-vector')}
+
+CONTAINMENT ACTIONS:
+${g('sc-containment').split('\n').map(l=>'  '+l).join('\n')}
+
+IDENTIFIED IOCs:
+${g('sc-iocs').split('\n').map(l=>'  '+l).join('\n')}
+
+NOTES / TIMELINE:
+${g('sc-notes').split('\n').map(l=>'  '+l).join('\n')}
+
+========================================================
+Examiner Signature: _______________________
+Date: _______________
+========================================================
+`;
+  const blob = new Blob([content], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `DS7IRC_Scope_${g('sc-case').replace(/[^a-z0-9]/gi,'_')}_${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+}
+
+// ═══════════════════════════ INIT ═══════════════════════════
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildChecklist('scope','sp-scope', DATA.scope);
+  buildChecklist('win',  'sp-win',   DATA.win);
+  buildChecklist('lin',  'sp-lin',   DATA.lin);
+  buildChecklist('mac',  'sp-mac',   DATA.mac);
+  buildChecklist('cisco','sp-cisco', DATA.cisco);
+  buildChecklist('net',  'sp-net',   DATA.net);
+  loadCheckState();
+  loadScopeFields();
+  // Auto-open first category in each tab
+  document.querySelectorAll('.category:first-of-type .cat-header').forEach(h => {
+    h.closest('.category').classList.add('open');
+  });
+});
+</script>
+</body>
+</html>

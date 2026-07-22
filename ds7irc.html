@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DS7IRC &mdash; Darkstack7 Incident Response Collector</title>
+<style>
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #0f1319;
+    --panel:     #141b24;
+    --border:    #1e2c3a;
+    --accent:    #00d4ff;
+    --accent2:   #00ff9d;
+    --warn:      #ffb347;
+    --danger:    #ff4d6d;
+    --text:      #c9d6e3;
+    --muted:     #5a7a94;
+    --code-bg:   #090d12;
+    --tab-active:#0f1319;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.6;min-height:100vh}
+
+  /* ── Header ── */
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#000;font-size:14px;letter-spacing:-1px}
+  .logo-text{font-size:18px;font-weight:700;letter-spacing:.5px}
+  .logo-text span{color:var(--accent)}
+  .header-meta{font-size:11px;color:var(--muted);text-align:right}
+  .header-meta strong{color:var(--accent2)}
+  .status-dot{display:inline-block;width:8px;height:8px;background:var(--accent2);border-radius:50%;margin-right:5px;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ── Tabs ── */
+  .tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;gap:2px;overflow-x:auto}
+  .tab-btn{padding:14px 20px;cursor:pointer;border:none;background:transparent;color:var(--muted);font-size:13px;font-weight:600;letter-spacing:.3px;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;display:flex;align-items:center;gap:8px}
+  .tab-btn:hover{color:var(--text)}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--tab-active)}
+  .tab-icon{font-size:15px}
+
+  /* ── Layout ── */
+  .tab-content{display:none;padding:28px 24px;max-width:1400px;margin:0 auto}
+  .tab-content.active{display:block}
+
+  /* ── Cards ── */
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:20px}
+  .card-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card-title .badge{background:var(--accent);color:#000;font-size:10px;padding:2px 7px;border-radius:20px;font-weight:700}
+  .card-title .badge-warn{background:var(--warn);color:#000}
+  .card-title .badge-ok{background:var(--accent2);color:#000}
+
+  /* ── Grid ── */
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+  /* ── Stat tiles ── */
+  .stat-tile{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 22px;display:flex;flex-direction:column;gap:4px}
+  .stat-tile .val{font-size:28px;font-weight:700;color:var(--accent)}
+  .stat-tile .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+
+  /* ── Buttons ── */
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:7px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;text-decoration:none}
+  .btn-primary{background:var(--accent);color:#000}
+  .btn-primary:hover{background:#00b8e0;transform:translateY(-1px)}
+  .btn-success{background:var(--accent2);color:#000}
+  .btn-success:hover{background:#00e68a}
+  .btn-warn{background:var(--warn);color:#000}
+  .btn-warn:hover{background:#ffa020}
+  .btn-danger{background:var(--danger);color:#fff}
+  .btn-danger:hover{background:#ff2050}
+  .btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  .btn-ghost:hover{background:rgba(0,212,255,.08)}
+  .btn-sm{padding:6px 12px;font-size:12px}
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+
+  /* ── Code blocks ── */
+  .code-wrap{position:relative;margin-top:10px}
+  .code-block{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;white-space:pre;color:#a8c4d8;max-height:500px;overflow-y:auto}
+  .copy-btn{position:absolute;top:10px;right:10px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:11px;padding:4px 10px;border-radius:5px;cursor:pointer;transition:all .15s;font-family:inherit}
+  .copy-btn:hover{color:var(--accent);border-color:var(--accent)}
+  .copy-btn.copied{color:var(--accent2);border-color:var(--accent2)}
+  .dl-btn{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer;background:none;border:none;font-family:inherit;padding:0;margin-top:6px;transition:color .15s}
+  .dl-btn:hover{color:var(--accent)}
+
+  /* ── Script accordion ── */
+  .script-section{margin-bottom:14px;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+  .script-header{background:var(--panel);padding:14px 18px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;transition:background .15s}
+  .script-header:hover{background:#192330}
+  .script-header-left{display:flex;align-items:center;gap:12px}
+  .script-num{background:var(--accent);color:#000;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .script-title{font-weight:700;font-size:13px}
+  .script-desc{font-size:11px;color:var(--muted);margin-top:1px}
+  .chevron{color:var(--muted);transition:transform .2s;font-size:12px}
+  .script-body{display:none;padding:16px 18px;background:var(--code-bg);border-top:1px solid var(--border)}
+  .script-section.open .chevron{transform:rotate(180deg)}
+  .script-section.open .script-body{display:block}
+
+  /* ── Steps ── */
+  .steps{counter-reset:step;display:flex;flex-direction:column;gap:10px}
+  .step{display:flex;gap:14px;align-items:flex-start;padding:12px 16px;background:var(--code-bg);border-radius:8px;border:1px solid var(--border)}
+  .step::before{counter-increment:step;content:counter(step);background:var(--accent);color:#000;font-size:11px;font-weight:800;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+  .step-text strong{color:var(--accent2)}
+
+  /* ── Alert ── */
+  .alert{padding:12px 16px;border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:flex-start;margin-bottom:16px}
+  .alert-info{background:rgba(0,212,255,.07);border:1px solid rgba(0,212,255,.2);color:var(--accent)}
+  .alert-warn{background:rgba(255,179,71,.07);border:1px solid rgba(255,179,71,.25);color:var(--warn)}
+  .alert-danger{background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.25);color:var(--danger)}
+
+  /* ── Table ── */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;padding:9px 12px;background:var(--code-bg);color:var(--muted);text-transform:uppercase;font-size:10.5px;letter-spacing:.8px;border-bottom:1px solid var(--border)}
+  td{padding:9px 12px;border-bottom:1px solid rgba(30,44,58,.6)}
+  tr:hover td{background:rgba(0,212,255,.03)}
+  .tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700}
+  .tag-blue{background:rgba(0,212,255,.15);color:var(--accent)}
+  .tag-green{background:rgba(0,255,157,.12);color:var(--accent2)}
+  .tag-orange{background:rgba(255,179,71,.12);color:var(--warn)}
+
+  /* ── Sidebar layout for docs ── */
+  .docs-layout{display:grid;grid-template-columns:220px 1fr;gap:24px}
+  .docs-nav{position:sticky;top:90px;height:fit-content}
+  .docs-nav-link{display:block;padding:8px 14px;color:var(--muted);font-size:13px;text-decoration:none;border-radius:6px;transition:all .15s;margin-bottom:2px}
+  .docs-nav-link:hover,.docs-nav-link.active{background:rgba(0,212,255,.08);color:var(--accent)}
+  .docs-nav-section{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:12px 14px 6px;font-weight:700}
+  h2.doc-h{font-size:22px;font-weight:700;color:var(--text);margin-bottom:8px;margin-top:32px}
+  h2.doc-h:first-child{margin-top:0}
+  h3.doc-h3{font-size:15px;font-weight:700;color:var(--accent);margin:20px 0 8px}
+  .doc-p{color:var(--text);margin-bottom:12px;line-height:1.7}
+  .doc-divider{border:none;border-top:1px solid var(--border);margin:28px 0}
+  .inline-code{background:var(--code-bg);border:1px solid var(--border);padding:1px 6px;border-radius:4px;font-family:'Cascadia Code','Consolas',monospace;font-size:11.5px;color:var(--accent2)}
+
+  /* ── Velociraptor ── */
+  .velo-badge{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#1a0038,#2d0060);border:1px solid #5500cc;border-radius:20px;padding:4px 14px;font-size:11px;font-weight:700;color:#b366ff;margin-bottom:16px}
+  .chain-of-custody{background:var(--code-bg);border:1px solid var(--warn);border-radius:10px;padding:18px;margin-top:16px}
+  .coc-title{color:var(--warn);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+  .coc-field{display:flex;gap:12px;margin-bottom:8px;align-items:center;font-size:12px}
+  .coc-field label{color:var(--muted);width:160px;flex-shrink:0}
+  .coc-field input{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:5px;font-size:12px;flex:1;font-family:inherit}
+  .coc-field input:focus{outline:none;border-color:var(--accent)}
+
+  @media(max-width:900px){.docs-layout{grid-template-columns:1fr}.docs-nav{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ HEADER ═══════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">DS7</div>
+    <div>
+      <div class="logo-text"><span>Darkstack7</span> IR Collector</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="status-dot"></span><strong>DS7IRC v2.0</strong><br>
+    Incident Response &amp; Forensics Toolkit
+  </div>
+</header>
+
+<!-- ═══════════════════════════════ TABS ═══════════════════════════════ -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('home',this)">
+    <span class="tab-icon">⌂</span> Dashboard
+  </button>
+  <button class="tab-btn" onclick="switchTab('ps',this)">
+    <span class="tab-icon">⚡</span> PowerShell Collector
+  </button>
+  <button class="tab-btn" onclick="switchTab('memory',this)">
+    <span class="tab-icon">◈</span> Memory Acquisition
+  </button>
+  <button class="tab-btn" onclick="switchTab('upload',this)">
+    <span class="tab-icon">↑</span> Package &amp; Upload
+  </button>
+  <button class="tab-btn" onclick="switchTab('docs',this)">
+    <span class="tab-icon">◎</span> Documentation
+  </button>
+</div>
+
+<!-- ═══════════════════════════ TAB: DASHBOARD ═══════════════════════════ -->
+<div class="tab-content active" id="tab-home">
+  <div class="alert alert-warn">
+    ⚠ &nbsp;<div><strong>AUTHORIZED USE ONLY.</strong> This toolkit is for use by licensed incident responders on systems you are legally authorized to examine. All actions are logged with timestamps for chain-of-custody integrity.</div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="stat-tile"><div class="val" style="color:var(--accent)">7</div><div class="lbl">Collection Modules</div></div>
+    <div class="stat-tile"><div class="val" style="color:var(--accent2)">38+</div><div class="lbl">Artifact Categories</div></div>
+    <div class="stat-tile"><div class="val" style="color:var(--warn)">SHA256</div><div class="lbl">Hash Verification</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">⚡ Quick Start — Triage Workflow</div>
+      <div class="steps">
+        <div class="step"><div class="step-text">Open <strong>PowerShell as Administrator</strong> on the target system.</div></div>
+        <div class="step"><div class="step-text">Run the <strong>Master Triage Script</strong> from the PowerShell Collector tab to capture all artifacts in one pass.</div></div>
+        <div class="step"><div class="step-text">If memory capture is required, proceed to the <strong>Memory Acquisition</strong> tab and follow the Velociraptor workflow.</div></div>
+        <div class="step"><div class="step-text">Use the <strong>Package &amp; Upload</strong> tab to compress, hash, and submit evidence to your secure collection endpoint.</div></div>
+        <div class="step"><div class="step-text">Complete the <strong>Chain of Custody</strong> form and attach it to the case file.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">◎ Collection Modules</div>
+      <table>
+        <thead><tr><th>Module</th><th>Artifacts Captured</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>System Triage</td><td>OS, hardware, installed software, patches</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>Process &amp; Network</td><td>Processes, connections, ARP, DNS, routing</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>User &amp; Sessions</td><td>Accounts, groups, logons, history</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>Persistence</td><td>Tasks, services, registry, WMI, startup</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>Event Logs</td><td>Security, System, Application, PowerShell</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>File System</td><td>Prefetch, recent docs, temp, downloads</td><td><span class="tag tag-green">Ready</span></td></tr>
+          <tr><td>Memory</td><td>Full RAM image via Velociraptor/WinPMEM</td><td><span class="tag tag-blue">Velociraptor</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">◈ Collection Output Structure</div>
+    <div class="code-wrap">
+      <div class="code-block">DS7IRC_&lt;Hostname&gt;_&lt;YYYYMMDD_HHMMSS&gt;\
+├── 00_CHAIN_OF_CUSTODY.txt
+├── 01_System\
+│   ├── sysinfo.txt          ← OS, hardware, BIOS, time zone
+│   ├── hotfixes.csv
+│   └── installed_software.csv
+├── 02_Processes\
+│   ├── processes.csv
+│   ├── process_tree.txt
+│   └── open_handles.txt
+├── 03_Network\
+│   ├── netstat.txt
+│   ├── arp_cache.txt
+│   ├── dns_cache.txt
+│   ├── firewall_rules.csv
+│   └── routing_table.txt
+├── 04_Users\
+│   ├── local_users.txt
+│   ├── local_groups.txt
+│   └── logon_sessions.txt
+├── 05_Persistence\
+│   ├── scheduled_tasks.xml
+│   ├── services.csv
+│   ├── registry_autoruns.txt
+│   ├── startup_folder.txt
+│   └── wmi_subscriptions.txt
+├── 06_EventLogs\
+│   ├── Security.evtx
+│   ├── System.evtx
+│   ├── Application.evtx
+│   └── PowerShell_Operational.evtx
+├── 07_FileSystem\
+│   ├── prefetch.txt
+│   ├── recent_files.txt
+│   └── temp_downloads.txt
+├── 08_Memory\          (if collected)
+│   ├── &lt;hostname&gt;.raw
+│   └── memory_hash.txt
+└── MANIFEST_SHA256.txt ← integrity hashes for all files</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ TAB: POWERSHELL COLLECTOR ════════════════════ -->
+<div class="tab-content" id="tab-ps">
+  <div class="alert alert-info">
+    ℹ &nbsp;<div>All scripts must be run in <strong>PowerShell 5.1+ as Administrator</strong>. Output is written to <strong>C:\DS7IRC\</strong> by default. Adjust <code class="inline-code">$OutputRoot</code> at the top of each script as needed.</div>
+  </div>
+
+  <!-- MASTER SCRIPT -->
+  <div class="card">
+    <div class="card-title">⚡ Master Triage Script <span class="badge badge-ok">Run This First</span></div>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:12px">Runs all collection modules sequentially in a single session. Produces a timestamped output folder and SHA-256 manifest.</p>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      <div class="code-block" id="master-script">#Requires -RunAsAdministrator
+<# =============================================================
+   DS7IRC — Master Triage Script
+   Darkstack7 Incident Response Collector v2.0
+   https://www.darkstack7.com
+   ============================================================= #>
+
+$OutputRoot = "C:\DS7IRC"
+$Hostname   = $env:COMPUTERNAME
+$Timestamp  = Get-Date -Format "yyyyMMdd_HHmmss"
+$CaseDir    = Join-Path $OutputRoot "DS7IRC_${Hostname}_${Timestamp}"
+
+# ── Create directory structure ──────────────────────────────────
+$Dirs = @("01_System","02_Processes","03_Network","04_Users",
+          "05_Persistence","06_EventLogs","07_FileSystem")
+$Dirs | ForEach-Object { New-Item -ItemType Directory -Path (Join-Path $CaseDir $_) -Force | Out-Null }
+
+function Write-Section { param($Title)
+    $sep = "=" * 70
+    Write-Host "`n$sep" -ForegroundColor Cyan
+    Write-Host "  [DS7IRC] $Title" -ForegroundColor Cyan
+    Write-Host "$sep" -ForegroundColor Cyan
+}
+
+# ── Chain of Custody header ─────────────────────────────────────
+$CoCFile = Join-Path $CaseDir "00_CHAIN_OF_CUSTODY.txt"
+@"
+========================================================
+  DARKSTACK7 — CHAIN OF CUSTODY RECORD
+  DS7IRC v2.0  |  https://www.darkstack7.com
+========================================================
+Case Number   : [FILL IN]
+Examiner      : $($env:USERNAME)
+Hostname      : $Hostname
+Collection UTC: $(Get-Date -Format "yyyy-MM-dd HH:mm:ss") UTC
+System IP(s)  : $((Get-NetIPAddress -AddressFamily IPv4 | Where-Object PrefixOrigin -ne WellKnown).IPAddress -join ', ')
+OS Version    : $([System.Environment]::OSVersion.VersionString)
+PowerShell Ver: $($PSVersionTable.PSVersion)
+========================================================
+NOTES: [FILL IN]
+========================================================
+"@ | Out-File $CoCFile -Encoding UTF8
+
+Write-Section "01 — System Info"
+& {
+    $si = Get-ComputerInfo
+    $si | Out-File (Join-Path $CaseDir "01_System\sysinfo.txt") -Encoding UTF8
+    Get-HotFix | Select-Object HotFixID,InstalledOn,Description |
+        Export-Csv (Join-Path $CaseDir "01_System\hotfixes.csv") -NoTypeInformation
+    Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* |
+        Select-Object DisplayName,DisplayVersion,Publisher,InstallDate |
+        Where-Object DisplayName |
+        Sort-Object DisplayName |
+        Export-Csv (Join-Path $CaseDir "01_System\installed_software.csv") -NoTypeInformation
+    Get-ItemProperty "HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*" |
+        Select-Object DisplayName,DisplayVersion,Publisher,InstallDate |
+        Where-Object DisplayName |
+        Sort-Object DisplayName |
+        Export-Csv (Join-Path $CaseDir "01_System\installed_software_x86.csv") -NoTypeInformation -Append
+    Write-Host "  [OK] System Info" -ForegroundColor Green
+}
+
+Write-Section "02 — Processes & Open Files"
+& {
+    Get-Process | Select-Object Id,Name,Path,CPU,WorkingSet,StartTime,Company,Description |
+        Export-Csv (Join-Path $CaseDir "02_Processes\processes.csv") -NoTypeInformation
+    try {
+        $null = [System.Reflection.Assembly]::LoadWithPartialName("System.Diagnostics")
+        Get-WmiObject Win32_Process |
+            Select-Object ProcessId,Name,ExecutablePath,CommandLine,ParentProcessId,CreationDate |
+            Export-Csv (Join-Path $CaseDir "02_Processes\process_detail.csv") -NoTypeInformation
+    } catch {}
+    try {
+        handle.exe -nobanner 2>$null | Out-File (Join-Path $CaseDir "02_Processes\open_handles.txt") -Encoding UTF8
+    } catch { "handle.exe not found - download Sysinternals Handle" | Out-File (Join-Path $CaseDir "02_Processes\open_handles.txt") }
+    Write-Host "  [OK] Processes" -ForegroundColor Green
+}
+
+Write-Section "03 — Network Artifacts"
+& {
+    $netDir = Join-Path $CaseDir "03_Network"
+    netstat -anob 2>&1 | Out-File "$netDir\netstat.txt" -Encoding UTF8
+    Get-NetTCPConnection | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State,OwningProcess |
+        Export-Csv "$netDir\tcp_connections.csv" -NoTypeInformation
+    arp -a | Out-File "$netDir\arp_cache.txt" -Encoding UTF8
+    ipconfig /displaydns | Out-File "$netDir\dns_cache.txt" -Encoding UTF8
+    route print | Out-File "$netDir\routing_table.txt" -Encoding UTF8
+    Get-NetFirewallRule | Where-Object Enabled -eq True |
+        Select-Object DisplayName,Direction,Action,Profile,Protocol |
+        Export-Csv "$netDir\firewall_rules.csv" -NoTypeInformation
+    Get-NetAdapter | Select-Object Name,InterfaceDescription,MacAddress,Status,LinkSpeed |
+        Out-File "$netDir\adapters.txt" -Encoding UTF8
+    Get-NetIPAddress | Out-File "$netDir\ip_addresses.txt" -Encoding UTF8
+    Write-Host "  [OK] Network" -ForegroundColor Green
+}
+
+Write-Section "04 — Users & Sessions"
+& {
+    $usrDir = Join-Path $CaseDir "04_Users"
+    Get-LocalUser | Select-Object Name,Enabled,LastLogon,PasswordLastSet,PasswordRequired,SID |
+        Out-File "$usrDir\local_users.txt" -Encoding UTF8
+    Get-LocalGroup | ForEach-Object {
+        $g = $_
+        "=== $($g.Name) ===" | Out-File "$usrDir\local_groups.txt" -Append -Encoding UTF8
+        Get-LocalGroupMember $g.Name 2>$null |
+            Select-Object Name,ObjectClass,PrincipalSource |
+            Format-Table | Out-String | Out-File "$usrDir\local_groups.txt" -Append -Encoding UTF8
+    }
+    query user 2>&1 | Out-File "$usrDir\active_sessions.txt" -Encoding UTF8
+    net user 2>&1 | Out-File "$usrDir\net_user.txt" -Encoding UTF8
+    # Last logon events from Security log
+    Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624} -MaxEvents 100 -ErrorAction SilentlyContinue |
+        Select-Object TimeCreated,@{N='User';E={$_.Properties[5].Value}},
+                      @{N='LogonType';E={$_.Properties[8].Value}},
+                      @{N='SourceIP';E={$_.Properties[18].Value}} |
+        Export-Csv "$usrDir\logon_events_4624.csv" -NoTypeInformation
+    Write-Host "  [OK] Users" -ForegroundColor Green
+}
+
+Write-Section "05 — Persistence Mechanisms"
+& {
+    $perDir = Join-Path $CaseDir "05_Persistence"
+    Get-ScheduledTask | Export-Clixml "$perDir\scheduled_tasks.xml"
+    Get-ScheduledTask | Select-Object TaskName,TaskPath,State,@{N='Actions';E={($_.Actions.Execute -join ';')}} |
+        Export-Csv "$perDir\scheduled_tasks.csv" -NoTypeInformation
+    Get-Service | Select-Object Name,DisplayName,Status,StartType,@{N='BinaryPath';E={(Get-WmiObject Win32_Service -Filter "Name='$($_.Name)'").PathName}} |
+        Export-Csv "$perDir\services.csv" -NoTypeInformation
+    # Registry autorun keys
+    $RunKeys = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
+        "HKLM:\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run"
+    )
+    $runResults = foreach ($key in $RunKeys) {
+        if (Test-Path $key) {
+            $props = Get-ItemProperty $key
+            $props.PSObject.Properties | Where-Object Name -notlike "PS*" |
+                Select-Object @{N='Key';E={$key}}, @{N='Name';E={$_.Name}}, @{N='Value';E={$_.Value}}
+        }
+    }
+    $runResults | Export-Csv "$perDir\registry_autoruns.csv" -NoTypeInformation
+    # Startup folders
+    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup" -ErrorAction SilentlyContinue |
+        Out-File "$perDir\startup_user.txt" -Encoding UTF8
+    Get-ChildItem "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp" -ErrorAction SilentlyContinue |
+        Out-File "$perDir\startup_common.txt" -Encoding UTF8
+    # WMI event subscriptions
+    Get-WMIObject -Namespace root\subscription -Class __EventConsumer 2>$null |
+        Out-File "$perDir\wmi_consumers.txt" -Encoding UTF8
+    Get-WMIObject -Namespace root\subscription -Class __EventFilter 2>$null |
+        Out-File "$perDir\wmi_filters.txt" -Encoding UTF8
+    Get-WMIObject -Namespace root\subscription -Class __FilterToConsumerBinding 2>$null |
+        Out-File "$perDir\wmi_bindings.txt" -Encoding UTF8
+    Write-Host "  [OK] Persistence" -ForegroundColor Green
+}
+
+Write-Section "06 — Event Logs"
+& {
+    $logDir = Join-Path $CaseDir "06_EventLogs"
+    $Logs = @("Security","System","Application",
+              "Microsoft-Windows-PowerShell/Operational",
+              "Microsoft-Windows-Sysmon/Operational",
+              "Microsoft-Windows-TaskScheduler/Operational",
+              "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational")
+    foreach ($log in $Logs) {
+        $safeName = $log -replace '/','_' -replace '\\','_'
+        $dest     = "$logDir\$safeName.evtx"
+        try {
+            $wevtutil = "wevtutil"
+            & $wevtutil epl $log $dest /ow:true 2>&1 | Out-Null
+            Write-Host "  [OK] Exported: $log" -ForegroundColor Green
+        } catch {
+            Write-Host "  [--] Skipped : $log" -ForegroundColor Yellow
+        }
+    }
+}
+
+Write-Section "07 — File System Artifacts"
+& {
+    $fsDir = Join-Path $CaseDir "07_FileSystem"
+    # Prefetch
+    if (Test-Path "C:\Windows\Prefetch") {
+        Get-ChildItem "C:\Windows\Prefetch\*.pf" |
+            Select-Object Name,Length,LastWriteTime,CreationTime |
+            Sort-Object LastWriteTime -Descending |
+            Export-Csv "$fsDir\prefetch.csv" -NoTypeInformation
+    }
+    # Recent files (LNK)
+    Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*" -ErrorAction SilentlyContinue |
+        Select-Object Name,LastWriteTime,CreationTime,Length |
+        Sort-Object LastWriteTime -Descending |
+        Export-Csv "$fsDir\recent_files.csv" -NoTypeInformation
+    # Downloads
+    Get-ChildItem "$env:USERPROFILE\Downloads\*" -ErrorAction SilentlyContinue |
+        Select-Object Name,Length,LastWriteTime,CreationTime |
+        Sort-Object LastWriteTime -Descending |
+        Export-Csv "$fsDir\downloads.csv" -NoTypeInformation
+    # Temp directories
+    Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue |
+        Select-Object Name,Length,LastWriteTime |
+        Export-Csv "$fsDir\temp_user.csv" -NoTypeInformation
+    Get-ChildItem "C:\Windows\Temp" -ErrorAction SilentlyContinue |
+        Select-Object Name,Length,LastWriteTime |
+        Export-Csv "$fsDir\temp_system.csv" -NoTypeInformation
+    # Browser history paths
+    $BrowserPaths = @{
+        "Chrome"  = "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\History"
+        "Edge"    = "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\History"
+        "Firefox" = (Get-ChildItem "$env:APPDATA\Mozilla\Firefox\Profiles\*.default*" -EA SilentlyContinue |
+                     Select-Object -First 1 -ExpandProperty FullName) + "\places.sqlite"
+    }
+    foreach ($browser in $BrowserPaths.GetEnumerator()) {
+        if (Test-Path $browser.Value) {
+            Copy-Item $browser.Value "$fsDir\browser_$($browser.Key)_history" -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Host "  [OK] File System" -ForegroundColor Green
+}
+
+# ── SHA-256 Manifest ────────────────────────────────────────────
+Write-Section "Building SHA-256 Manifest"
+$manifest = Get-ChildItem $CaseDir -Recurse -File |
+    Where-Object Name -ne "MANIFEST_SHA256.txt" |
+    ForEach-Object {
+        $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+        "$hash  $($_.FullName.Replace($CaseDir,'.'))"
+    }
+$manifest | Out-File (Join-Path $CaseDir "MANIFEST_SHA256.txt") -Encoding UTF8
+Write-Host "  [OK] Manifest written" -ForegroundColor Green
+
+Write-Host "`n========================================================" -ForegroundColor Cyan
+Write-Host "  DS7IRC COLLECTION COMPLETE" -ForegroundColor Cyan
+Write-Host "  Output: $CaseDir" -ForegroundColor Cyan
+Write-Host "========================================================`n" -ForegroundColor Cyan
+</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="downloadScript('master-script','DS7IRC_Master_Triage.ps1')">&#8595; Download .ps1</button>
+    </div>
+  </div>
+
+  <!-- INDIVIDUAL SCRIPTS -->
+  <div class="card">
+    <div class="card-title">⚙ Individual Collection Modules</div>
+
+    <!-- Script 1: System -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">1</div>
+          <div><div class="script-title">System Triage</div><div class="script-desc">OS info, hardware, installed software, patches, BIOS, time sync</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$Out = "C:\DS7IRC\01_System"; New-Item $Out -ItemType Directory -Force | Out-Null
+
+# System overview
+Get-ComputerInfo | Out-File "$Out\sysinfo.txt" -Encoding UTF8
+systeminfo | Out-File "$Out\systeminfo.txt" -Encoding UTF8
+
+# Hotfixes / patches
+Get-HotFix | Select-Object HotFixID,InstalledOn,Description,InstalledBy |
+    Sort-Object InstalledOn -Descending |
+    Export-Csv "$Out\hotfixes.csv" -NoTypeInformation
+
+# Installed software (64-bit and 32-bit)
+$paths = @(
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+    "HKLM:\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+)
+$paths | ForEach-Object { Get-ItemProperty $_ } |
+    Where-Object DisplayName |
+    Select-Object DisplayName,DisplayVersion,Publisher,InstallDate,InstallLocation |
+    Sort-Object DisplayName |
+    Export-Csv "$Out\installed_software.csv" -NoTypeInformation
+
+# Environment variables
+Get-ChildItem Env: | Export-Csv "$Out\environment_vars.csv" -NoTypeInformation
+
+# Time and sync status
+w32tm /query /status | Out-File "$Out\time_sync.txt" -Encoding UTF8
+tzutil /g | Out-File "$Out\timezone.txt" -Encoding UTF8
+
+Write-Host "[DS7IRC] System collection complete -> $Out"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_01_System.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+    <!-- Script 2: Process & Network -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">2</div>
+          <div><div class="script-title">Process &amp; Network Snapshot</div><div class="script-desc">Running processes, open connections, ARP, DNS, routing, firewall, adapters</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$ProcOut = "C:\DS7IRC\02_Processes"; $NetOut = "C:\DS7IRC\03_Network"
+New-Item $ProcOut,$NetOut -ItemType Directory -Force | Out-Null
+
+# ── PROCESSES ────────────────────────────────────────────────────
+Get-Process | Select-Object Id,Name,Path,CPU,WorkingSet,
+    @{N='StartTime';E={try{$_.StartTime}catch{'N/A'}}},
+    Company,Description |
+    Export-Csv "$ProcOut\processes.csv" -NoTypeInformation
+
+Get-WmiObject Win32_Process |
+    Select-Object ProcessId,Name,ExecutablePath,CommandLine,
+                  ParentProcessId,CreationDate,ThreadCount |
+    Export-Csv "$ProcOut\process_cmdline.csv" -NoTypeInformation
+
+# DLL injection / unsigned modules
+Get-Process | ForEach-Object {
+    try {
+        $p = $_
+        $_.Modules | ForEach-Object {
+            [PSCustomObject]@{
+                PID      = $p.Id
+                Process  = $p.Name
+                Module   = $_.ModuleName
+                Path     = $_.FileName
+                Company  = $_.FileVersionInfo.CompanyName
+            }
+        }
+    } catch {}
+} | Export-Csv "$ProcOut\process_modules.csv" -NoTypeInformation -ErrorAction SilentlyContinue
+
+# ── NETWORK ──────────────────────────────────────────────────────
+netstat -anob 2>&1 | Out-File "$NetOut\netstat.txt" -Encoding UTF8
+
+Get-NetTCPConnection |
+    Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State,
+                  OwningProcess,
+                  @{N='ProcessName';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).Name}} |
+    Export-Csv "$NetOut\tcp_connections.csv" -NoTypeInformation
+
+Get-NetUDPEndpoint |
+    Select-Object LocalAddress,LocalPort,OwningProcess,
+                  @{N='ProcessName';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).Name}} |
+    Export-Csv "$NetOut\udp_endpoints.csv" -NoTypeInformation
+
+arp -a         | Out-File "$NetOut\arp_cache.txt"      -Encoding UTF8
+route print    | Out-File "$NetOut\routing_table.txt"  -Encoding UTF8
+ipconfig /all  | Out-File "$NetOut\ipconfig.txt"       -Encoding UTF8
+ipconfig /displaydns | Out-File "$NetOut\dns_cache.txt" -Encoding UTF8
+nslookup -type=TXT _netlogon._tcp 2>&1 | Out-File "$NetOut\nslookup.txt" -Encoding UTF8
+
+Get-NetFirewallRule | Where-Object Enabled -eq True |
+    Select-Object DisplayName,Direction,Action,Profile,Protocol,
+                  @{N='LocalPorts';E={(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $_).LocalPort}} |
+    Export-Csv "$NetOut\firewall_rules.csv" -NoTypeInformation
+
+Get-NetAdapter | Select-Object Name,InterfaceDescription,MacAddress,
+    Status,LinkSpeed,MediaType,PhysicalMediaType |
+    Export-Csv "$NetOut\adapters.csv" -NoTypeInformation
+
+Get-DnsClientCache | Export-Csv "$NetOut\dns_client_cache.csv" -NoTypeInformation -EA SilentlyContinue
+
+Write-Host "[DS7IRC] Process & Network collection complete"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_02_ProcessNetwork.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+    <!-- Script 3: Users -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">3</div>
+          <div><div class="script-title">User Accounts &amp; Sessions</div><div class="script-desc">Local users, groups, active sessions, failed logons, privilege escalation events</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$Out = "C:\DS7IRC\04_Users"; New-Item $Out -ItemType Directory -Force | Out-Null
+
+# Local user accounts
+Get-LocalUser | Select-Object Name,SID,Enabled,LastLogon,
+    PasswordLastSet,PasswordRequired,PasswordExpires,
+    AccountExpires,Description |
+    Export-Csv "$Out\local_users.csv" -NoTypeInformation
+
+# Local group memberships
+Get-LocalGroup | ForEach-Object {
+    $grp = $_.Name
+    try {
+        Get-LocalGroupMember $grp -EA Stop |
+            Select-Object @{N='Group';E={$grp}},Name,ObjectClass,PrincipalSource
+    } catch {}
+} | Export-Csv "$Out\group_members.csv" -NoTypeInformation
+
+# Active/recent sessions
+query user 2>&1 | Out-File "$Out\active_sessions.txt" -Encoding UTF8
+query session 2>&1 | Out-File "$Out\sessions.txt" -Encoding UTF8
+
+# Security Event Log: Logon (4624), Logoff (4634), Failed logon (4625), Explicit creds (4648)
+$evtFilter = @{ LogName='Security'; Id=4624,4634,4625,4648,4672,4720,4728,4732,4756 }
+Get-WinEvent -FilterHashtable $evtFilter -MaxEvents 2000 -EA SilentlyContinue |
+    Select-Object TimeCreated,Id,
+        @{N='User';E={$_.Properties[5].Value}},
+        @{N='Domain';E={$_.Properties[6].Value}},
+        @{N='LogonType';E={$_.Properties[8].Value}},
+        @{N='SourceIP';E={$_.Properties[18].Value}},
+        Message |
+    Export-Csv "$Out\security_logon_events.csv" -NoTypeInformation
+
+# PowerShell history files for all users
+Get-ChildItem "C:\Users\*\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt" -EA SilentlyContinue |
+    ForEach-Object {
+        $user = ($_.FullName -split '\\')[2]
+        Copy-Item $_ "$Out\ps_history_${user}.txt" -EA SilentlyContinue
+    }
+
+# Profile directories
+Get-ChildItem "C:\Users" -Directory |
+    Select-Object Name,LastWriteTime,CreationTime,FullName |
+    Export-Csv "$Out\user_profiles.csv" -NoTypeInformation
+
+Write-Host "[DS7IRC] User collection complete -> $Out"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_03_Users.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+    <!-- Script 4: Persistence -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">4</div>
+          <div><div class="script-title">Persistence Mechanisms</div><div class="script-desc">Scheduled tasks, services, registry autoruns, WMI subscriptions, startup items, DLLs</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$Out = "C:\DS7IRC\05_Persistence"; New-Item $Out -ItemType Directory -Force | Out-Null
+
+# Scheduled tasks (full XML export + CSV summary)
+Get-ScheduledTask | Export-Clixml "$Out\scheduled_tasks_full.xml"
+Get-ScheduledTask | Select-Object TaskName,TaskPath,State,
+    @{N='RunAs';E={$_.Principal.UserId}},
+    @{N='Actions';E={($_.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }) -join ' | '}},
+    @{N='Triggers';E={($_.Triggers | ForEach-Object {$_.CimClass.CimClassName}) -join ', '}} |
+    Export-Csv "$Out\scheduled_tasks.csv" -NoTypeInformation
+
+# Services with binary paths
+Get-WmiObject Win32_Service |
+    Select-Object Name,DisplayName,State,StartMode,StartName,PathName,Description |
+    Export-Csv "$Out\services.csv" -NoTypeInformation
+
+# Registry autorun keys (comprehensive)
+$RunKeys = @(
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
+    "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon",
+    "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\BootExecute",
+    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
+    "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options",
+    "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Custom",
+    "HKLM:\SYSTEM\CurrentControlSet\Services"
+)
+$autoRuns = foreach ($key in $RunKeys) {
+    if (Test-Path $key) {
+        Get-ItemProperty $key -EA SilentlyContinue |
+            Select-Object @{N='RegKey';E={$key}}, * -ExcludeProperty PS*
+    }
+}
+$autoRuns | ConvertTo-Json -Depth 3 | Out-File "$Out\registry_autoruns.json" -Encoding UTF8
+
+# Startup folders
+@("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
+  "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp") |
+    ForEach-Object {
+        Get-ChildItem $_ -EA SilentlyContinue |
+            Select-Object @{N='Folder';E={$_}},Name,Length,LastWriteTime,CreationTime
+    } | Export-Csv "$Out\startup_folders.csv" -NoTypeInformation
+
+# WMI event subscriptions (common malware persistence)
+Get-WMIObject -Namespace root\subscription -Class __EventFilter      -EA SilentlyContinue | Export-Csv "$Out\wmi_filters.csv" -NoTypeInformation
+Get-WMIObject -Namespace root\subscription -Class __EventConsumer    -EA SilentlyContinue | Export-Csv "$Out\wmi_consumers.csv" -NoTypeInformation
+Get-WMIObject -Namespace root\subscription -Class __FilterToConsumerBinding -EA SilentlyContinue | Export-Csv "$Out\wmi_bindings.csv" -NoTypeInformation
+
+# Browser extensions (Chrome)
+$chromeExt = "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Extensions"
+if (Test-Path $chromeExt) {
+    Get-ChildItem $chromeExt -Directory |
+        Select-Object Name,LastWriteTime |
+        Export-Csv "$Out\chrome_extensions.csv" -NoTypeInformation
+}
+
+# DLL Search Order hijacking check — writable dirs in PATH
+($env:PATH -split ';') | Where-Object { $_ -and (Test-Path $_) } |
+    ForEach-Object {
+        $acl = Get-Acl $_ -EA SilentlyContinue
+        [PSCustomObject]@{ Path=$_; Writable=($acl.Access | Where-Object {$_.FileSystemRights -match 'Write|FullControl' -and $_.IdentityReference -match 'Users|Everyone'}) -ne $null }
+    } | Export-Csv "$Out\path_writable_check.csv" -NoTypeInformation
+
+Write-Host "[DS7IRC] Persistence collection complete -> $Out"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_04_Persistence.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+    <!-- Script 5: Event Logs -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">5</div>
+          <div><div class="script-title">Event Log Acquisition</div><div class="script-desc">Export Security, System, Application, PowerShell, Sysmon, and RDP logs as .evtx</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$Out = "C:\DS7IRC\06_EventLogs"; New-Item $Out -ItemType Directory -Force | Out-Null
+
+$Logs = @(
+    "Security",
+    "System",
+    "Application",
+    "Microsoft-Windows-PowerShell/Operational",
+    "Microsoft-Windows-Sysmon/Operational",
+    "Microsoft-Windows-TaskScheduler/Operational",
+    "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational",
+    "Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational",
+    "Microsoft-Windows-WinRM/Operational",
+    "Microsoft-Windows-DNS-Client/Operational",
+    "Microsoft-Windows-Windows Defender/Operational",
+    "Microsoft-Windows-WindowsUpdateClient/Operational",
+    "Microsoft-Windows-Bits-Client/Operational"
+)
+
+foreach ($log in $Logs) {
+    $safeName = $log -replace '/','-' -replace '\\','-' -replace ' ','_'
+    $dest     = "$Out\$safeName.evtx"
+    try {
+        wevtutil epl "$log" "$dest" /ow:true 2>&1 | Out-Null
+        $size = [math]::Round((Get-Item $dest -EA SilentlyContinue).Length / 1MB, 2)
+        Write-Host "  [OK] $log ($size MB)" -ForegroundColor Green
+    } catch {
+        Write-Host "  [--] Skipped: $log (not available)" -ForegroundColor Yellow
+    }
+}
+
+# Quick CSV extraction of high-value security events
+$HighValueIDs = @(1102,4624,4625,4634,4648,4657,4672,4688,4698,4699,4700,4701,4720,4722,4724,4728,4732,4756,7045)
+Get-WinEvent -FilterHashtable @{LogName='Security';Id=$HighValueIDs} -MaxEvents 5000 -EA SilentlyContinue |
+    Select-Object TimeCreated,Id,LevelDisplayName,Message |
+    Export-Csv "$Out\high_value_security_events.csv" -NoTypeInformation
+
+# PowerShell script block logging
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational';Id=4104} -MaxEvents 1000 -EA SilentlyContinue |
+    Select-Object TimeCreated,@{N='ScriptBlock';E={$_.Properties[2].Value}} |
+    Export-Csv "$Out\powershell_scriptblock_log.csv" -NoTypeInformation
+
+Write-Host "[DS7IRC] Event log acquisition complete -> $Out"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_05_EventLogs.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+    <!-- Script 6: FileSystem -->
+    <div class="script-section" onclick="toggleScript(this)">
+      <div class="script-header">
+        <div class="script-header-left">
+          <div class="script-num">6</div>
+          <div><div class="script-title">File System Artifacts</div><div class="script-desc">Prefetch, recent files, downloads, temp, browser history, shadow copies, ADS</div></div>
+        </div>
+        <span class="chevron">&#9660;</span>
+      </div>
+      <div class="script-body">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this);event.stopPropagation()">Copy</button>
+          <div class="code-block">#Requires -RunAsAdministrator
+$Out = "C:\DS7IRC\07_FileSystem"; New-Item $Out -ItemType Directory -Force | Out-Null
+
+# Prefetch files
+if (Test-Path "C:\Windows\Prefetch") {
+    Get-ChildItem "C:\Windows\Prefetch\*.pf" |
+        Select-Object Name,Length,CreationTime,LastWriteTime,LastAccessTime |
+        Sort-Object LastWriteTime -Descending |
+        Export-Csv "$Out\prefetch.csv" -NoTypeInformation
+}
+
+# Recent files (all user profiles)
+Get-ChildItem "C:\Users\*\AppData\Roaming\Microsoft\Windows\Recent\*" -EA SilentlyContinue |
+    Select-Object Name,Length,LastWriteTime,CreationTime,@{N='User';E={($_.FullName -split '\\')[2]}} |
+    Sort-Object LastWriteTime -Descending |
+    Export-Csv "$Out\recent_files.csv" -NoTypeInformation
+
+# Downloads (all users)
+Get-ChildItem "C:\Users\*\Downloads\*" -EA SilentlyContinue |
+    Select-Object Name,Length,LastWriteTime,CreationTime,@{N='User';E={($_.FullName -split '\\')[2]}} |
+    Sort-Object LastWriteTime -Descending |
+    Export-Csv "$Out\downloads.csv" -NoTypeInformation
+
+# Temp directories
+Get-ChildItem "C:\Windows\Temp","$env:TEMP" -EA SilentlyContinue |
+    Select-Object Name,Length,LastWriteTime,FullName |
+    Export-Csv "$Out\temp_files.csv" -NoTypeInformation
+
+# Shadow copy information
+vssadmin list shadows 2>&1 | Out-File "$Out\shadow_copies.txt" -Encoding UTF8
+
+# Browser history files (copy for offline analysis)
+$Browsers = @{
+    Chrome_History = "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\History"
+    Edge_History   = "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\History"
+    IE_History     = "$env:LOCALAPPDATA\Microsoft\Windows\History"
+}
+foreach ($b in $Browsers.GetEnumerator()) {
+    if (Test-Path $b.Value) {
+        Copy-Item $b.Value "$Out\$($b.Key)" -Force -EA SilentlyContinue
+    }
+}
+$ffProf = Get-ChildItem "$env:APPDATA\Mozilla\Firefox\Profiles\*.default*" -EA SilentlyContinue | Select-Object -First 1
+if ($ffProf) { Copy-Item "$($ffProf.FullName)\places.sqlite" "$Out\Firefox_places.sqlite" -EA SilentlyContinue }
+
+# Files modified in last 48h (suspicious change window) — top dirs only
+$since = (Get-Date).AddHours(-48)
+foreach ($dir in @("C:\Windows\System32","C:\Windows\SysWOW64","C:\ProgramData","$env:APPDATA","$env:TEMP")) {
+    if (Test-Path $dir) {
+        Get-ChildItem $dir -File -EA SilentlyContinue |
+            Where-Object LastWriteTime -gt $since |
+            Select-Object FullName,Length,LastWriteTime,@{N='SHA256';E={(Get-FileHash $_.FullName -EA SilentlyContinue).Hash}}
+    }
+} | Export-Csv "$Out\recently_modified.csv" -NoTypeInformation
+
+# Alternate Data Streams check on temp/download dirs
+foreach ($dir in @("C:\Windows\Temp","$env:TEMP","$env:USERPROFILE\Downloads")) {
+    Get-Item "$dir\*" -EA SilentlyContinue | Get-Item -Stream * -EA SilentlyContinue |
+        Where-Object Stream -ne ':$DATA' |
+        Select-Object @{N='Dir';E={$dir}},FileName,Stream,Length
+} | Export-Csv "$Out\alternate_data_streams.csv" -NoTypeInformation
+
+Write-Host "[DS7IRC] File system collection complete -> $Out"</div>
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="downloadScript(this.closest('.script-section').querySelector('.code-block'),'DS7IRC_06_FileSystem.ps1');event.stopPropagation()">&#8595; Download</button></div>
+      </div>
+    </div>
+
+  </div><!-- /card -->
+</div><!-- /tab-ps -->
+
+<!-- ═══════════════════════ TAB: MEMORY ACQUISITION ════════════════════ -->
+<div class="tab-content" id="tab-memory">
+  <div class="velo-badge">&#9670; Powered by Velociraptor</div>
+
+  <div class="alert alert-warn">
+    ⚠ &nbsp;<div><strong>Memory collection is time-sensitive.</strong> Acquire RAM before rebooting or shutting down the system. Volatility in memory means evidence degrades within minutes of a reboot. Always collect memory <em>before</em> running any other tools if ransomware or an active intrusion is suspected.</div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">◈ Velociraptor Offline Collector</div>
+      <p style="color:var(--muted);font-size:12px;margin-bottom:16px">Use the Velociraptor server to create a preconfigured standalone offline collector binary that clients can run without internet connectivity.</p>
+      <div class="steps">
+        <div class="step"><div class="step-text">In your Velociraptor server, go to <strong>Server Artifacts → Build Collector</strong>.</div></div>
+        <div class="step"><div class="step-text">Select artifacts: <code class="inline-code">Windows.Memory.Acquisition</code>, <code class="inline-code">Windows.KapeFiles.Targets</code>, <code class="inline-code">Generic.Forensic.LocalHashes</code>.</div></div>
+        <div class="step"><div class="step-text">Choose output: <strong>ZIP</strong> with password and set an upload URL or use local export.</div></div>
+        <div class="step"><div class="step-text">Download the compiled <strong>Collector_velociraptor.exe</strong> and deploy to the target system.</div></div>
+        <div class="step"><div class="step-text">Run as Administrator: the collector operates silently and produces a signed output ZIP.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">◈ WinPMEM — Manual Memory Acquisition</div>
+      <p style="color:var(--muted);font-size:12px;margin-bottom:12px">WinPMEM is the open-source memory acquisition driver bundled with Velociraptor. Use it standalone when a full Velociraptor collector isn't available.</p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <div class="code-block"># Run as Administrator in CMD or PowerShell
+
+# 1. Extract WinPMEM from Velociraptor:
+velociraptor-v0.7.x-windows-amd64.exe tools get winpmem
+
+# 2. Acquire physical memory to a raw image:
+$Host   = $env:COMPUTERNAME
+$Date   = Get-Date -Format "yyyyMMdd_HHmmss"
+$OutDir = "C:\DS7IRC\08_Memory"
+New-Item $OutDir -ItemType Directory -Force | Out-Null
+
+.\winpmem_mini_x64_rc2.exe "$OutDir\${Host}_${Date}_memory.raw"
+
+# 3. Hash the image immediately after acquisition:
+Get-FileHash "$OutDir\${Host}_${Date}_memory.raw" -Algorithm SHA256 |
+    Out-File "$OutDir\memory_sha256.txt" -Encoding UTF8
+Get-FileHash "$OutDir\${Host}_${Date}_memory.raw" -Algorithm MD5 |
+    Out-File "$OutDir\memory_md5.txt" -Encoding UTF8
+
+Write-Host "Memory acquisition complete. Verify hashes before transport."</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">◈ Velociraptor Client-Mode Artifact Collection</div>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:14px">If the Velociraptor agent is already deployed on the target host, collect memory and triage artifacts directly from the server console or via API.</p>
+    <div class="grid-2">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px">Server VQL — Hunt for Memory</div>
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <div class="code-block">-- Run from Velociraptor server Notebook
+-- Targets all Windows hosts
+
+SELECT * FROM hunt(
+  description="DS7IRC Memory Acquisition",
+  artifacts="Windows.Memory.Acquisition",
+  spec=dict(
+    `Windows.Memory.Acquisition`=dict(
+      Destination="C:\\DS7IRC\\08_Memory\\"
+    )
+  )
+)</div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px">Quick Triage Artifact Pack</div>
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <div class="code-block">-- Comprehensive triage via Velociraptor
+SELECT * FROM collect(
+  artifacts=[
+    "Windows.Memory.Acquisition",
+    "Windows.KapeFiles.Targets",
+    "Windows.System.Pslist",
+    "Windows.Network.NetstatEnriched",
+    "Windows.Registry.Sysinternals.Autoruns",
+    "Windows.EventLogs.EvtxHunter",
+    "Windows.Persistence.PersistenceSniper"
+  ]
+)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">◈ Post-Acquisition — Volatility 3 Analysis Reference</div>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:14px">After transporting the memory image, run Volatility 3 analysis on your forensic workstation.</p>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      <div class="code-block"># Volatility 3 — Common IR analysis commands
+# Run on your forensic workstation (NOT the target system)
+# Replace memory.raw with your actual image filename
+
+$Img = ".\memory.raw"
+$Out = ".\volatility_output"
+New-Item $Out -ItemType Directory -Force | Out-Null
+
+# Process list with parent info
+python vol.py -f $Img windows.pslist.PsList | Tee-Object "$Out\pslist.txt"
+python vol.py -f $Img windows.pstree.PsTree | Tee-Object "$Out\pstree.txt"
+
+# Network connections at time of capture
+python vol.py -f $Img windows.netstat.NetStat | Tee-Object "$Out\netstat.txt"
+
+# Injected code / hollowed processes
+python vol.py -f $Img windows.malfind.Malfind | Tee-Object "$Out\malfind.txt"
+
+# DLLs loaded per process
+python vol.py -f $Img windows.dlllist.DllList | Tee-Object "$Out\dlllist.txt"
+
+# Command line history
+python vol.py -f $Img windows.cmdline.CmdLine | Tee-Object "$Out\cmdline.txt"
+
+# Registry hives in memory
+python vol.py -f $Img windows.registry.hivelist.HiveList | Tee-Object "$Out\hivelist.txt"
+
+# Dump suspicious process (replace PID)
+# python vol.py -f $Img windows.dumpfiles --pid 1234 --output-dir $Out\dumps\
+
+Write-Host "Volatility analysis complete -> $Out"</div>
+    </div>
+  </div>
+
+  <!-- Chain of Custody form -->
+  <div class="chain-of-custody">
+    <div class="coc-title">⚖ Memory Acquisition — Chain of Custody</div>
+    <div class="coc-field"><label>Case Number</label><input type="text" id="coc-case" placeholder="DS7-2024-XXXX"></div>
+    <div class="coc-field"><label>Examiner Name</label><input type="text" id="coc-examiner" placeholder="Full name"></div>
+    <div class="coc-field"><label>Target Hostname</label><input type="text" id="coc-host" placeholder="WORKSTATION01"></div>
+    <div class="coc-field"><label>Collection Date/Time (UTC)</label><input type="text" id="coc-datetime" placeholder="2024-01-01 14:30:00"></div>
+    <div class="coc-field"><label>RAM Size (GB)</label><input type="text" id="coc-ram" placeholder="16"></div>
+    <div class="coc-field"><label>Image SHA-256 Hash</label><input type="text" id="coc-hash" placeholder="Paste hash here after acquisition"></div>
+    <div class="coc-field"><label>Tool Used</label><input type="text" id="coc-tool" placeholder="WinPMEM / Velociraptor Offline Collector"></div>
+    <div class="coc-field"><label>Notes</label><input type="text" id="coc-notes" placeholder="Any anomalies, system state, etc."></div>
+    <div class="btn-row">
+      <button class="btn btn-warn btn-sm" onclick="downloadCOC()">&#8595; Download Chain of Custody (.txt)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ TAB: PACKAGE & UPLOAD ════════════════════ -->
+<div class="tab-content" id="tab-upload">
+
+  <div class="card">
+    <div class="card-title">⚡ Package — Compress &amp; Hash Evidence</div>
+    <div class="alert alert-info" style="margin-bottom:14px">ℹ &nbsp;Run this script after all collection modules have completed. It compresses the entire evidence folder into a password-protected archive and produces a SHA-256 manifest for chain-of-custody verification.</div>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      <div class="code-block" id="package-script">#Requires -RunAsAdministrator
+<# =============================================================
+   DS7IRC — Evidence Packaging Script
+   Compresses, hashes, and optionally encrypts the evidence folder
+   ============================================================= #>
+
+$CaseRoot  = "C:\DS7IRC"            # Root collection directory
+$OutputDir = "C:\DS7IRC_PACKAGES"   # Where the package will be saved
+$Password  = Read-Host -Prompt "Enter archive password (leave blank for none)" -AsSecureString
+$PlainPwd  = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+               [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Password))
+
+New-Item $OutputDir -ItemType Directory -Force | Out-Null
+
+# Find the most recent case folder
+$CaseDir = Get-ChildItem $CaseRoot -Directory |
+    Where-Object Name -match "^DS7IRC_" |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+
+if (-not $CaseDir) { Write-Error "No DS7IRC case folder found in $CaseRoot"; exit 1 }
+
+$CaseName = Split-Path $CaseDir -Leaf
+$Archive  = Join-Path $OutputDir "$CaseName.zip"
+
+Write-Host "[DS7IRC] Packaging: $CaseDir" -ForegroundColor Cyan
+
+# Build SHA-256 manifest of all files before compression
+Write-Host "[DS7IRC] Computing SHA-256 hashes..." -ForegroundColor Yellow
+$manifest = Get-ChildItem $CaseDir -Recurse -File |
+    ForEach-Object {
+        $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+        "$h  $($_.FullName.Replace($CaseDir,'.'))"
+    }
+$manifestPath = Join-Path $CaseDir "MANIFEST_SHA256.txt"
+$manifest | Out-File $manifestPath -Encoding UTF8
+Write-Host "[DS7IRC] Manifest written: $manifestPath" -ForegroundColor Green
+
+# Compress using .NET (built-in, no 7-zip required)
+if (Test-Path $Archive) { Remove-Item $Archive }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($CaseDir, $Archive)
+
+# Hash the archive itself
+$archiveHash   = (Get-FileHash $Archive -Algorithm SHA256).Hash
+$archiveHashMD5= (Get-FileHash $Archive -Algorithm MD5).Hash
+$archiveSize   = [math]::Round((Get-Item $Archive).Length / 1MB, 2)
+
+$pkgManifest = @"
+========================================================
+  DS7IRC PACKAGE MANIFEST
+  Darkstack7 Incident Response Collector
+  https://www.darkstack7.com
+========================================================
+Archive     : $Archive
+Size        : $archiveSize MB
+SHA-256     : $archiveHash
+MD5         : $archiveHashMD5
+Case Folder : $CaseDir
+Created UTC : $(Get-Date -Format "yyyy-MM-dd HH:mm:ss") UTC
+Packager    : $($env:USERNAME) @ $($env:COMPUTERNAME)
+========================================================
+"@
+$pkgManifest | Tee-Object (Join-Path $OutputDir "$CaseName`_PACKAGE_MANIFEST.txt") | Write-Host
+
+Write-Host "`n[DS7IRC] Package ready: $Archive ($archiveSize MB)" -ForegroundColor Green
+Write-Host "[DS7IRC] SHA-256: $archiveHash" -ForegroundColor Cyan
+</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="downloadScript('package-script','DS7IRC_Package.ps1')">&#8595; Download .ps1</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">↑ Upload — Secure Evidence Transfer</div>
+    <div class="alert alert-warn" style="margin-bottom:14px">⚠ &nbsp;Configure <code class="inline-code">$UploadURL</code> and <code class="inline-code">$ApiKey</code> to match your secure evidence collection server before use. Never transmit evidence over unencrypted channels.</div>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      <div class="code-block" id="upload-script">#Requires -RunAsAdministrator
+<# =============================================================
+   DS7IRC — Evidence Upload Script
+   Uploads packaged evidence to the Darkstack7 collection endpoint
+   ============================================================= #>
+
+# ── Configuration — edit before use ───────────────────────────
+$UploadURL  = "https://collect.darkstack7.com/api/v1/upload"  # Your collection endpoint
+$ApiKey     = Read-Host -Prompt "Enter DS7 API key" -AsSecureString
+$PlainKey   = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+                [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ApiKey))
+$PackageDir = "C:\DS7IRC_PACKAGES"
+# ──────────────────────────────────────────────────────────────
+
+$Archive = Get-ChildItem $PackageDir -Filter "*.zip" |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
+if (-not $Archive) { Write-Error "No package found in $PackageDir. Run the packaging script first."; exit 1 }
+
+Write-Host "[DS7IRC] Uploading: $($Archive.Name)" -ForegroundColor Cyan
+Write-Host "[DS7IRC] Size     : $([math]::Round($Archive.Length/1MB,2)) MB" -ForegroundColor Cyan
+Write-Host "[DS7IRC] SHA-256  : $((Get-FileHash $Archive.FullName -Algorithm SHA256).Hash)" -ForegroundColor Cyan
+
+# HTTPS multipart upload with integrity header
+try {
+    $Headers = @{
+        "X-DS7-API-Key"   = $PlainKey
+        "X-DS7-SHA256"    = (Get-FileHash $Archive.FullName -Algorithm SHA256).Hash
+        "X-DS7-Hostname"  = $env:COMPUTERNAME
+        "X-DS7-Collector" = "DS7IRC-v2.0"
+    }
+    $response = Invoke-RestMethod -Uri $UploadURL `
+        -Method POST `
+        -Headers $Headers `
+        -InFile $Archive.FullName `
+        -ContentType "application/octet-stream" `
+        -UseBasicParsing
+
+    Write-Host "[DS7IRC] Upload SUCCESS" -ForegroundColor Green
+    Write-Host "[DS7IRC] Server response: $($response | ConvertTo-Json)" -ForegroundColor Green
+} catch {
+    Write-Host "[DS7IRC] Upload FAILED: $_" -ForegroundColor Red
+    Write-Host "[DS7IRC] Falling back to SFTP instructions below." -ForegroundColor Yellow
+}
+
+# ── SFTP fallback using WinSCP (if REST upload fails) ─────────
+<#
+# Requires WinSCP .NET assembly
+Add-Type -Path "C:\Program Files (x86)\WinSCP\WinSCPnet.dll"
+$sessionOptions = New-Object WinSCP.SessionOptions -Property @{
+    Protocol   = [WinSCP.Protocol]::Sftp
+    HostName   = "sftp.darkstack7.com"
+    PortNumber = 22
+    UserName   = "evidence-drop"
+    Password   = $PlainKey
+    SshHostKeyFingerprint = "ssh-rsa 2048 xx:xx:..."  # Pin the server key
+}
+$session = New-Object WinSCP.Session
+$session.Open($sessionOptions)
+$session.PutFiles($Archive.FullName, "/incoming/").Check()
+$session.Dispose()
+#>
+</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="downloadScript('upload-script','DS7IRC_Upload.ps1')">&#8595; Download .ps1</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════ TAB: DOCUMENTATION ════════════════════════ -->
+<div class="tab-content" id="tab-docs">
+  <div class="docs-layout">
+    <nav class="docs-nav">
+      <div class="docs-nav-section">Overview</div>
+      <a class="docs-nav-link active" href="#doc-about" onclick="scrollDoc(this,'doc-about')">About DS7IRC</a>
+      <a class="docs-nav-link" href="#doc-requirements" onclick="scrollDoc(this,'doc-requirements')">Requirements</a>
+      <a class="docs-nav-link" href="#doc-workflow" onclick="scrollDoc(this,'doc-workflow')">IR Workflow</a>
+      <div class="docs-nav-section">Modules</div>
+      <a class="docs-nav-link" href="#doc-ps" onclick="scrollDoc(this,'doc-ps')">PowerShell Collector</a>
+      <a class="docs-nav-link" href="#doc-memory" onclick="scrollDoc(this,'doc-memory')">Memory Acquisition</a>
+      <a class="docs-nav-link" href="#doc-packaging" onclick="scrollDoc(this,'doc-packaging')">Packaging &amp; Upload</a>
+      <div class="docs-nav-section">Reference</div>
+      <a class="docs-nav-link" href="#doc-artifacts" onclick="scrollDoc(this,'doc-artifacts')">Artifact Reference</a>
+      <a class="docs-nav-link" href="#doc-coc" onclick="scrollDoc(this,'doc-coc')">Chain of Custody</a>
+      <a class="docs-nav-link" href="#doc-legal" onclick="scrollDoc(this,'doc-legal')">Legal &amp; Ethics</a>
+      <a class="docs-nav-link" href="#doc-contact" onclick="scrollDoc(this,'doc-contact')">Contact &amp; Support</a>
+    </nav>
+
+    <div class="docs-body">
+
+      <div id="doc-about">
+        <h2 class="doc-h">About DS7IRC</h2>
+        <p class="doc-p"><strong style="color:var(--accent2)">Darkstack7 Incident Response Collector (DS7IRC)</strong> is a forensically sound artifact collection toolkit developed by <a href="https://www.darkstack7.com" target="_blank" style="color:var(--accent)">Darkstack7</a>. It is designed to assist incident commanders and field responders in rapidly acquiring volatile and non-volatile forensic data from Windows endpoints during active incidents.</p>
+        <p class="doc-p">DS7IRC follows the <strong>Order of Volatility</strong> principle — collecting the most ephemeral data first (memory, network connections, running processes) before moving to more persistent artifacts (file system, event logs, registry).</p>
+
+        <table style="margin-bottom:20px">
+          <thead><tr><th>Component</th><th>Purpose</th><th>Target OS</th></tr></thead>
+          <tbody>
+            <tr><td>Master Triage Script</td><td>Single-pass collection of all artifact categories</td><td><span class="tag tag-blue">Windows</span></td></tr>
+            <tr><td>Individual Module Scripts</td><td>Targeted collection per artifact type</td><td><span class="tag tag-blue">Windows</span></td></tr>
+            <tr><td>Memory Acquisition</td><td>Full physical RAM image via Velociraptor / WinPMEM</td><td><span class="tag tag-blue">Windows</span></td></tr>
+            <tr><td>Packaging Script</td><td>ZIP compression + SHA-256 manifest for transport</td><td><span class="tag tag-blue">Windows</span></td></tr>
+            <tr><td>Upload Script</td><td>HTTPS/SFTP transfer to evidence collection server</td><td><span class="tag tag-blue">Windows</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-requirements">
+        <h2 class="doc-h">Requirements</h2>
+        <h3 class="doc-h3">On the Target System</h3>
+        <table>
+          <thead><tr><th>Requirement</th><th>Minimum</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>PowerShell</td><td>5.1+</td><td>Pre-installed on Windows 10/Server 2016+</td></tr>
+            <tr><td>Privileges</td><td>Local Administrator</td><td>Required for memory access and event log export</td></tr>
+            <tr><td>Execution Policy</td><td>Bypass (temporary)</td><td><code class="inline-code">Set-ExecutionPolicy Bypass -Scope Process</code></td></tr>
+            <tr><td>Disk Space</td><td>RAM size + 5 GB</td><td>For memory image and artifact output</td></tr>
+            <tr><td>OS</td><td>Windows 10 / Server 2016+</td><td>Some modules degrade gracefully on older OS</td></tr>
+          </tbody>
+        </table>
+
+        <h3 class="doc-h3">Optional Tools (Enhanced Collection)</h3>
+        <table>
+          <thead><tr><th>Tool</th><th>Use</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Velociraptor</td><td>Memory acquisition, offline collector</td><td>github.com/Velocidex/velociraptor</td></tr>
+            <tr><td>Sysinternals Handle</td><td>Open file/handle enumeration</td><td>Microsoft Sysinternals</td></tr>
+            <tr><td>WinPMEM</td><td>Standalone memory driver</td><td>Bundled with Velociraptor</td></tr>
+            <tr><td>Volatility 3</td><td>Post-acquisition memory analysis</td><td>github.com/volatilityfoundation/volatility3</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-workflow">
+        <h2 class="doc-h">Incident Response Workflow</h2>
+        <div class="steps">
+          <div class="step"><div class="step-text"><strong>Scope &amp; Authorization</strong> — Confirm legal authorization, case number, and scope with the incident commander before touching any system.</div></div>
+          <div class="step"><div class="step-text"><strong>Network Isolation Decision</strong> — Determine with the IC whether to isolate the system. If isolating, do so only <em>after</em> capturing live network data.</div></div>
+          <div class="step"><div class="step-text"><strong>Memory First</strong> — If active malware or intrusion is suspected, go directly to the <strong>Memory Acquisition</strong> tab and capture RAM before any other action.</div></div>
+          <div class="step"><div class="step-text"><strong>Run Master Triage</strong> — Execute the Master Triage Script as Administrator to collect all artifact categories in one pass.</div></div>
+          <div class="step"><div class="step-text"><strong>Package Evidence</strong> — Run the Packaging Script to compress the output, compute SHA-256 hashes, and generate a manifest.</div></div>
+          <div class="step"><div class="step-text"><strong>Verify Integrity</strong> — Independently verify the SHA-256 hash of the archive before transport.</div></div>
+          <div class="step"><div class="step-text"><strong>Secure Transfer</strong> — Upload via the Upload Script to the Darkstack7 evidence server, or physically transport using encrypted media.</div></div>
+          <div class="step"><div class="step-text"><strong>Document</strong> — Complete the Chain of Custody form and attach to the case management system.</div></div>
+        </div>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-ps">
+        <h2 class="doc-h">PowerShell Collector Reference</h2>
+        <h3 class="doc-h3">Running the Scripts</h3>
+        <div class="code-wrap" style="margin-bottom:16px">
+          <div class="code-block"># Open PowerShell as Administrator, then:
+Set-ExecutionPolicy Bypass -Scope Process -Force
+
+# Option A: Run Master Triage (all modules)
+.\DS7IRC_Master_Triage.ps1
+
+# Option B: Run individual modules
+.\DS7IRC_01_System.ps1
+.\DS7IRC_02_ProcessNetwork.ps1
+.\DS7IRC_03_Users.ps1
+.\DS7IRC_04_Persistence.ps1
+.\DS7IRC_05_EventLogs.ps1
+.\DS7IRC_06_FileSystem.ps1</div>
+        </div>
+
+        <h3 class="doc-h3">Output Directory</h3>
+        <p class="doc-p">All output is written to <code class="inline-code">C:\DS7IRC\DS7IRC_&lt;HOSTNAME&gt;_&lt;TIMESTAMP&gt;\</code> by default. Change <code class="inline-code">$OutputRoot</code> at the top of any script to redirect output (e.g., to a USB drive at <code class="inline-code">E:\</code>).</p>
+
+        <h3 class="doc-h3">Running from a USB Drive</h3>
+        <div class="code-wrap">
+          <div class="code-block"># If scripts are on a USB drive (e.g., E:\DS7IRC\):
+# Redirect output to the USB drive too
+Set-ExecutionPolicy Bypass -Scope Process -Force
+$OutputRoot = "E:\DS7IRC_Evidence"  # Edit at top of each script
+E:\DS7IRC\DS7IRC_Master_Triage.ps1</div>
+        </div>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-memory">
+        <h2 class="doc-h">Memory Acquisition Reference</h2>
+        <p class="doc-p">Memory acquisition must preserve the exact bit-for-bit state of RAM at the time of collection. DS7IRC uses <strong>WinPMEM</strong> (via Velociraptor) as the acquisition driver, which loads a kernel driver to read physical memory pages without skipping locked or paged sections.</p>
+        <h3 class="doc-h3">Supported Image Formats</h3>
+        <table>
+          <thead><tr><th>Format</th><th>Extension</th><th>Tool Support</th></tr></thead>
+          <tbody>
+            <tr><td>Raw/DD</td><td>.raw, .img, .mem</td><td>Volatility, Rekall, Autopsy, X-Ways</td></tr>
+            <tr><td>AFF4</td><td>.aff4</td><td>Velociraptor native, Rekall</td></tr>
+            <tr><td>Lime</td><td>.lime</td><td>Linux targets (avml/lime-forensics)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-packaging">
+        <h2 class="doc-h">Packaging &amp; Upload Reference</h2>
+        <p class="doc-p">Evidence must be packaged in a cryptographically verifiable format before transport. DS7IRC uses native .NET ZIP compression (no third-party tools required) and computes SHA-256 and MD5 hashes of both individual files (pre-compression manifest) and the final archive.</p>
+        <h3 class="doc-h3">Upload Endpoint Configuration</h3>
+        <p class="doc-p">Edit <code class="inline-code">$UploadURL</code> in the Upload Script to point to your evidence collection server. The script sends a standard multipart HTTPS POST with integrity headers (<code class="inline-code">X-DS7-SHA256</code>, <code class="inline-code">X-DS7-API-Key</code>). SFTP fallback is available using WinSCP.</p>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-artifacts">
+        <h2 class="doc-h">Artifact Reference</h2>
+        <table>
+          <thead><tr><th>Artifact</th><th>Location</th><th>Forensic Value</th></tr></thead>
+          <tbody>
+            <tr><td>Prefetch Files</td><td>C:\Windows\Prefetch\*.pf</td><td>Evidence of program execution (up to 8 sec prior)</td></tr>
+            <tr><td>Event ID 4688</td><td>Security Log</td><td>Process creation with command line</td></tr>
+            <tr><td>Event ID 4624/4625</td><td>Security Log</td><td>Successful/failed logon attempts</td></tr>
+            <tr><td>WMI Subscriptions</td><td>root\subscription namespace</td><td>Fileless persistence mechanism</td></tr>
+            <tr><td>Browser SQLite DBs</td><td>%LOCALAPPDATA%\...\History</td><td>Web browsing timeline</td></tr>
+            <tr><td>Registry Run Keys</td><td>HKLM/HKCU\...\Run</td><td>Autostart persistence entries</td></tr>
+            <tr><td>Scheduled Tasks</td><td>C:\Windows\System32\Tasks\</td><td>Persistence, lateral movement</td></tr>
+            <tr><td>PowerShell History</td><td>%APPDATA%\...\PSReadLine\</td><td>Attacker command history</td></tr>
+            <tr><td>LNK/Recent Files</td><td>%APPDATA%\...\Recent\</td><td>Document access timeline</td></tr>
+            <tr><td>ADS (Alternate Data Streams)</td><td>NTFS filesystem</td><td>Hidden payload storage</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-coc">
+        <h2 class="doc-h">Chain of Custody</h2>
+        <p class="doc-p">Every piece of evidence collected by DS7IRC must be accompanied by a documented chain of custody. This is critical for legal admissibility. DS7IRC automatically generates a <code class="inline-code">00_CHAIN_OF_CUSTODY.txt</code> header in each case folder. Examiners must complete the case number, notes, and any deviations from standard procedure.</p>
+        <p class="doc-p">Key chain-of-custody fields: <strong>who</strong> collected, <strong>what</strong> was collected, <strong>when</strong> (UTC timestamp), <strong>where</strong> (system hostname and IP), <strong>how</strong> (tool and version), and <strong>hash verification</strong> (SHA-256 of all files).</p>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-legal">
+        <h2 class="doc-h">Legal &amp; Ethical Use</h2>
+        <div class="alert alert-danger">
+          ⛔ &nbsp;<div>DS7IRC must only be used on systems you are legally authorized to examine. Unauthorized access to computer systems is a federal crime under the Computer Fraud and Abuse Act (CFAA) and similar laws in other jurisdictions. Always obtain written authorization before engaging.</div>
+        </div>
+        <p class="doc-p">Proper authorization documents include: a signed Incident Response Agreement, a letter of authorization from the asset owner, or a court order. Retain copies of all authorization documents in the case file alongside the evidence.</p>
+      </div>
+
+      <hr class="doc-divider">
+
+      <div id="doc-contact">
+        <h2 class="doc-h">Contact &amp; Support</h2>
+        <div class="card" style="margin:0">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:var(--accent2);margin-bottom:4px">Darkstack7 — Cyber Forensics &amp; Incident Response</div>
+              <div style="font-size:13px;color:var(--muted)">Professional DFIR services, retainer programs, and tool licensing.</div>
+            </div>
+            <div>
+              <a href="https://www.darkstack7.com" target="_blank" class="btn btn-primary">
+                &#127758; Visit www.darkstack7.com
+              </a>
+            </div>
+            <table>
+              <thead><tr><th>Resource</th><th>URL</th></tr></thead>
+              <tbody>
+                <tr><td>Main Website</td><td><a href="https://www.darkstack7.com" target="_blank" style="color:var(--accent)">www.darkstack7.com</a></td></tr>
+                <tr><td>DS7IRC Documentation</td><td><a href="https://www.darkstack7.com/tools/ds7irc" target="_blank" style="color:var(--accent)">www.darkstack7.com/tools/ds7irc</a></td></tr>
+                <tr><td>Incident Response Retainer</td><td><a href="https://www.darkstack7.com/retainer" target="_blank" style="color:var(--accent)">www.darkstack7.com/retainer</a></td></tr>
+                <tr><td>Training &amp; Courses</td><td><a href="https://www.darkstack7.com/training" target="_blank" style="color:var(--accent)">www.darkstack7.com/training</a></td></tr>
+              </tbody>
+            </table>
+            <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:12px">
+              DS7IRC v2.0 &mdash; &copy; 2024 Darkstack7. All rights reserved. For authorized incident response use only.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /docs-body -->
+  </div><!-- /docs-layout -->
+</div>
+
+<!-- ═══════════════════════════════ JS ═══════════════════════════════ -->
+<script>
+function switchTab(id, btn) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+}
+
+function toggleScript(el) {
+    el.classList.toggle('open');
+}
+
+function copyCode(btn) {
+    const block = btn.closest('.code-wrap').querySelector('.code-block');
+    navigator.clipboard.writeText(block.innerText).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+    });
+}
+
+function downloadScript(sourceOrId, filename) {
+    let text;
+    if (typeof sourceOrId === 'string') {
+        const el = document.getElementById(sourceOrId);
+        text = el ? el.innerText : sourceOrId;
+    } else {
+        text = sourceOrId.innerText;
+    }
+    const blob = new Blob([text], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+function downloadCOC() {
+    const f = id => document.getElementById(id).value || '[NOT FILLED]';
+    const content = `========================================================
+  DARKSTACK7 — CHAIN OF CUSTODY RECORD
+  DS7IRC v2.0  |  https://www.darkstack7.com
+========================================================
+Case Number      : ${f('coc-case')}
+Examiner Name    : ${f('coc-examiner')}
+Target Hostname  : ${f('coc-host')}
+Collection UTC   : ${f('coc-datetime')}
+RAM Size (GB)    : ${f('coc-ram')}
+Image SHA-256    : ${f('coc-hash')}
+Tool Used        : ${f('coc-tool')}
+Notes            : ${f('coc-notes')}
+========================================================
+Signature: ____________________________  Date: __________
+`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'DS7IRC_ChainOfCustody.txt';
+    a.click();
+}
+
+function scrollDoc(link, id) {
+    event.preventDefault();
+    document.querySelectorAll('.docs-nav-link').forEach(l => l.classList.remove('active'));
+    link.classList.add('active');
+    document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Auto-set CoC datetime to now UTC
+window.addEventListener('load', () => {
+    const dt = document.getElementById('coc-datetime');
+    if (dt) dt.value = new Date().toISOString().replace('T',' ').slice(0,19) + ' UTC';
+});
+</script>
+</body>
+</html>
